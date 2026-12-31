@@ -6,4 +6,4 @@ labels: ''
 assignees: kaueMarques
 ---
 
-▶️ Ligar o sistema (telão volta a servir em `http://191.252.243.113/`).
+▶️ Ligar o sistema (telão volta a servir em ``http://SEU-IP/``).

@@ -48,11 +48,11 @@ jobs:
           mkdir -p ~/.ssh
           echo "$KEY" > ~/.ssh/kantada
           chmod 600 ~/.ssh/kantada
-          ssh-keyscan -H 191.252.243.113 >> ~/.ssh/known_hosts
+          ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
           if [ "${{ needs.gate.outputs.action }}" = "desligar" ]; then
-            R=$(ssh -i ~/.ssh/kantada root@191.252.243.113 "systemctl stop kantada && systemctl is-active kantada || echo 'inativo (stopped)'" 2>&1)
+            R=$(ssh -i ~/.ssh/kantada root@${{ secrets.VPS_HOST }} "systemctl stop kantada && systemctl is-active kantada || echo 'inativo (stopped)'" 2>&1)
           else
-            R=$(ssh -i ~/.ssh/kantada root@191.252.243.113 "systemctl start kantada && sleep 2 && systemctl is-active kantada && curl -sf http://localhost:55555/ -o /dev/null && echo 'telao OK'" 2>&1)
+            R=$(ssh -i ~/.ssh/kantada root@${{ secrets.VPS_HOST }} "systemctl start kantada && sleep 2 && systemctl is-active kantada && curl -sf http://localhost:55555/ -o /dev/null && echo 'telao OK'" 2>&1)
           fi
           echo "resultado<<EOF" >> $GITHUB_OUTPUT
           echo "$R" >> $GITHUB_OUTPUT
