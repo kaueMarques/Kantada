@@ -258,9 +258,27 @@ connect();
 function setVideoTab(on) {
   document.body.classList[on ? "add" : "remove"]("video-tab");
 }
+function idleLoop(on2) {
+  var v = document.getElementById("vid");
+  if (on2) {
+    if (v.src.indexOf("cB_CwY9dhrA") === -1) {
+      v.style.display = ""; v.style.visibility = "";
+      v.muted = true; v.loop = true; v.volume = 1;
+      v.src = "/hls/cB_CwY9dhrA/index.m3u8";
+      v.onerror = function () { if (v.src.indexOf("/hls/") !== -1) v.src = "/media/cB_CwY9dhrA.mp4"; };
+      v.play().catch(function () { setTimeout(function () { v.play().catch(function () {}); }, 1200); });
+    }
+  } else {
+    if (v.src.indexOf("cB_CwY9dhrA") !== -1) {
+      v.removeAttribute("src"); v.load();
+      v.muted = false; v.loop = false;
+    }
+  }
+}
 function render() {
   document.getElementById("online").textContent = `${state.usersOnline} online`;
   var idle = !state.now && state.phase === "idle";
+  idleLoop(idle);
   var box = document.getElementById("idlebox");
   box.style.display = idle ? "" : "none";
   box.style.visibility = idle ? "" : "hidden";
@@ -316,6 +334,18 @@ if (!document.fullscreenElement) setTimeout(() => {
 document.addEventListener("fullscreenchange", () => {
   if (document.fullscreenElement) { var h = document.querySelector(".fsHint"); if (h) h.remove(); }
 });
+(function startGate() {
+  var b = document.createElement("button");
+  b.textContent = "▶ começa — tela cheia";
+  b.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:200;background:rgba(12,26,33,.88);border:none;color:#fdf6e9;font-size:clamp(22px,4.5vw,44px);font-weight:700;cursor:pointer;font-family:inherit";
+  b.onclick = function () {
+    b.remove();
+    goFullscreen();
+    unlockSound();
+    speak("Kantada da Galera!");
+  };
+  document.body.appendChild(b);
+})();
 function speak(text) {                    
   try {
     var u = new SpeechSynthesisUtterance(text);
@@ -368,6 +398,7 @@ function preloadNext() {
   } catch (e) {}
 }
 function poll() {
+  var t0 = Date.now();
   var x = new XMLHttpRequest();
   x.open("GET", "/state?since=" + lastSeq, true);
   x.onreadystatechange = function () {
@@ -379,7 +410,8 @@ function poll() {
       if (r.state && typeof r.state.usersOnline === "number") {
         state = state || r.state;
         var on = r.state.usersOnline;
-        setStatus("st-on", "● online · " + on + (on === 1 ? " pessoa" : " pessoas"));
+        var ms = Date.now() - t0;
+        setStatus("st-on", "● online · " + ms + "ms · " + on + (on === 1 ? " pessoa" : " pessoas"));
         var onPill = document.getElementById("online");
         if (onPill) onPill.textContent = on + " online";
       }
