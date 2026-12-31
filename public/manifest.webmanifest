@@ -1,0 +1,11 @@
+{
+  "name": "Kantada da Galera",
+  "short_name": "Kantada",
+  "start_url": "/m",
+  "display": "standalone",
+  "background_color": "#7ec8e3",
+  "theme_color": "#7ec8e3",
+  "icons": [
+    { "src": "/crab.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

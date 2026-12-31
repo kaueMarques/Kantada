@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Entrar — Kantada da Galera</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/crab.svg">
+</head>
+<body style="display:flex;align-items:center;justify-content:center;min-height:100vh">
+<div class="card" style="max-width:340px;width:90%;padding:1.6rem;text-align:center">
+  <img class="crab" src="/crab.svg" alt="Sirí" style="width:64px;height:64px">
+  <h1 style="font-size:1.2rem;color:#0e7490;margin:.6rem 0 1rem">Kantada da Galera</h1>
+  <p class="muted" style="margin-bottom:1rem">acesso restrito ao mestre da festa</p>
+  <form id="f" style="display:flex;flex-direction:column;gap:.6rem">
+    <input type="text" id="user" placeholder="usuário" autocomplete="username" required>
+    <input type="password" id="pass" placeholder="senha" autocomplete="current-password" required>
+    <button id="btn" style="width:100%">entrar</button>
+    <p class="muted" id="err" style="display:none;margin:0">usuário ou senha inválidos</p>
+  </form>
+</div>
+<script>
+var token = localStorage.getItem("kantada-token");
+document.getElementById("f").onsubmit = function (e) {
+  e.preventDefault();
+  var btn = document.getElementById("btn");
+  btn.disabled = true; btn.textContent = "entrando…";
+  fetch("/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "user=" + encodeURIComponent(document.getElementById("user").value) +
+          "&pass=" + encodeURIComponent(document.getElementById("pass").value),
+  }).then(r => r.json()).then(j => {
+    if (j.ok) {
+      localStorage.setItem("kantada-token", j.token);
+      location.href = "/";                     // login do mestre sempre volta pro telão
+    } else {
+      btn.disabled = false; btn.textContent = "entrar";
+      document.getElementById("err").style.display = "";
+    }
+  }).catch(function () { btn.disabled = false; btn.textContent = "entrar"; });
+};
+</script>
+</body>
+</html>

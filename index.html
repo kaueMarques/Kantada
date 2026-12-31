@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Kantada da Galera 🦀</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="/style.css?v=20">
+<link rel="icon" href="/crab.svg">
+<meta name="theme-color" content="#7ec8e3">
+</head>
+<body>
+<header>
+  <img class="crab" src="/crab.svg" alt="Sirí">
+  <h1>Kantada da Galera</h1>
+  <span class="pill" id="online">…</span>
+</header>
+
+<div class="card" style="margin:0 1rem" id="login">
+  <p><b>Bem-vindo à praia!</b> Como quer ser chamado na party?</p>
+  <p class="muted" id="httphint" style="display:none">🛡️ este endereço usa HTTPS próprio do telão — quando o navegador avisar sobre o certificado, toque em <b>avançado → prosseguir</b> (é o nosso servidor, sem risco)</p>
+  <form id="nameform" style="display:flex;gap:.5rem">
+    <input type="text" id="namein" placeholder="seu nome…" maxlength="24" required>
+    <button>entrar 🌴</button>
+  </form>
+</div>
+
+<div id="app" style="display:none">
+  <nav class="tabs" id="tabs">
+    <button data-tab="buscar" class="on"><span data-icon="search" data-size="15"></span> Buscar</button>
+    <button data-tab="fila"><span data-icon="list" data-size="15"></span> Fila</button>
+    <button data-tab="times"><span data-icon="users" data-size="15"></span> Times</button>
+    <button data-tab="mic"><span data-icon="mic" data-size="15"></span> Mic</button>
+    <button data-tab="interat"><span data-icon="sparkle" data-size="15"></span> Interagir</button>
+    <button data-tab="cache"><span data-icon="film" data-size="15"></span> Karaokês</button>
+    <button data-tab="chat"><span data-icon="message" data-size="15"></span> Chat</button>
+  </nav>
+
+  <div class="card nowbar" id="nowbar" style="margin:.6rem 1rem;display:none">
+    <div class="big" id="nowbar-title">—</div>
+    <div class="muted" id="nowbar-sub">esperando a fila…</div>
+    <div id="mlyrics" class="mlyrics" style="display:none"></div>
+    <button class="ghost" id="mlyricsbtn" style="width:100%;margin-top:.5rem" onclick="toggleMLyrics()">ver letra</button>
+  </div>
+
+  <div class="card" style="margin:.6rem 1rem;display:none;border-left:4px solid #e07a5f" id="popup"></div>
+
+  <div id="tab-buscar">
+  <div class="card" style="margin:.6rem 1rem">
+    <h3><span data-icon="search" data-size="14"></span> Procurar música</h3>
+    <form id="sform" style="display:flex;gap:.5rem">
+      <input type="text" id="qin" placeholder="nome da música…" required>
+      <button>buscar</button>
+    </form>
+    <ul class="clean results" id="results"></ul>
+    <p class="muted">o telão baixa o clipe do YouTube e transmite com a legenda sincronizada</p>
+  </div>
+  </div>
+
+  <div id="tab-fila" style="display:none">
+  <div class="card" style="margin:.6rem 1rem">
+    <h3><span data-icon="music" data-size="14"></span> Fila da cantada</h3>
+    <ul class="clean" id="queue"></ul>
+    <button class="ghost" id="rotbtn" style="width:100%;margin-top:.5rem" onclick="toggleRotation()"><span data-icon="mic" data-size="15"></span> entrar na fila dos cantores</button>
+    <button class="ghost" style="width:100%;margin-top:.4rem" onclick="skipVote()">pular para a próxima</button>
+    <button class="ghost" style="width:100%;margin-top:.4rem" onclick="clearQueue()">limpar fila</button>
+  </div>
+  </div>
+
+  <div id="tab-times" style="display:none">
+  <div class="card" style="margin:.6rem 1rem">
+    <h3><span data-icon="gamepad" data-size="14"></span> Modo de jogo</h3>
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+      <button class="ghost" onclick="proposeMode('solo')">Solo</button>
+      <button class="ghost" onclick="proposeMode('competitivo')">Competitivo</button>
+      <button class="ghost" onclick="proposeMode('times')">Times</button>
+    </div>
+    <p class="muted">outros jogadores precisam aceitar pra mudar</p>
+  </div>
+
+  <div class="card" style="margin:.6rem 1rem">
+    <h3><span data-icon="users" data-size="14"></span> Meu time</h3>
+    <p class="muted" id="myteam">escolha seu time:</p>
+    <button onclick="pickTeam('a')" id="btna">Golfinhos 🐬</button>
+    <button onclick="pickTeam('b')" id="btnb">Caranguejos 🦀</button>
+  </div>
+
+  <div class="card" style="margin:.6rem 1rem">
+    <h3><span data-icon="trophy" data-size="14"></span> Placar</h3>
+    <div class="team"><span id="teama"></span><b id="scorea">0</b></div>
+    <div class="team"><span id="teamb"></span><b id="scoreb">0</b></div>
+    <p class="muted" id="rotationline"></p>
+  </div>
+  </div>
+    </div>
+
+  <div id="tab-mic" style="display:none">
+    <div class="card" style="margin:.6rem 1rem">
+      <h3><span data-icon="mic" data-size="14"></span> Sua voz no telão</h3>
+      <p class="muted" id="miclbl2">microfone livre só na sua vez</p>
+      <button class="ghost" id="micperm" style="width:100%;margin-bottom:.5rem" onclick="askMicPerm()">🔓 liberar permissão do microfone</button>
+      <button class="ghost" id="pwaBtn" style="width:100%;margin-bottom:.5rem;display:none" onclick="installPwa()">📲 instalar o app (PWA)</button>
+      <p class="muted" id="pwahint" style="display:none;margin-bottom:.4rem">📲 para instalar: menu do navegador → "Adicionar à tela inicial"</p>
+      <button class="ghost" id="micbtn" style="width:100%" onclick="toggleVoice()"><span data-icon="mic" data-size="15"></span> ligar minha voz</button>
+      <div id="micstatus2" class="muted" style="margin-top:.4rem"></div>
+    </div>
+    <div class="card" style="margin:.6rem 1rem">
+      <h3><span data-icon="captions" data-size="14"></span> Letra agora</h3>
+      <button class="ghost" id="miclyrbtn" style="width:100%;margin-bottom:.5rem" onclick="toggleMicLyrics()">ver letra</button>
+      <div id="miclyrics" class="mlyrics" style="max-height:52vh;display:none"></div>
+    </div>
+  </div>
+  <div id="tab-interat" style="display:none">
+  <div class="card" style="margin:.6rem 1rem">
+    <h3><span data-icon="mic" data-size="14"></span> Mic do celular</h3>
+    <button class="ghost" id="lgbtn" style="width:100%;margin-bottom:.6rem" onclick="toggleLrc()"><span data-icon="captions" data-size="15"></span> desligar legenda do telão</button>
+    <p class="muted" id="miclbl">microfone do telão</p>
+    <label style="display:flex;gap:.5rem;align-items:center">
+      <input type="checkbox" id="mic"> usar meu celular como microfone do telão
+    </label>
+    <div id="micstatus" class="muted"></div>
+  </div>
+
+  <div class="card" style="margin:.6rem 1rem">
+    <h3><span data-icon="send" data-size="14"></span> Manda pro telão</h3>
+    <p class="muted" id="fxlist">efeitos carregando…</p>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.45rem">
+      <button style="min-height:52px" onclick="float('🦀')">🦀</button>
+      <button style="min-height:52px" onclick="float('🌊')">🌊</button>
+      <button style="min-height:52px" onclick="float('🎉')">🎉</button>
+      <button style="min-height:52px" onclick="float('🔥')">🔥</button>
+      <button style="min-height:52px" onclick="float('❤️')">❤️</button>
+      <button style="min-height:52px" onclick="float('⭐')">⭐</button>
+      <button style="min-height:52px" onclick="float('😆')">😆</button>
+      <button style="min-height:52px" onclick="float('🕺')">🕺</button>
+    </div>
+    <form id="floatform" style="display:flex;gap:.45rem;margin-top:.55rem">
+      <input id="floatin" type="text" placeholder="msg que sobe na tela…" maxlength="60" style="flex:1">
+      <button class="sec">subir</button>
+    </form>
+  </div>
+
+  </div>
+
+  <div id="tab-cache" style="display:none">
+    <div class="card" style="margin:.6rem 1rem">
+      <h3><span data-icon="film" data-size="14"></span> Já baixados no servidor</h3>
+      <p class="muted">karaokês de acesso rápido — prontos para tocar na hora, sem esperar download</p>
+      <ul class="clean" id="cachedlist"><li class="muted">carregando…</li></ul>
+      <button class="ghost" style="width:100%;margin-top:.5rem" onclick="loadCached()"><span data-icon="sparkle" data-size="14"></span> atualizar</button>
+    </div>
+  </div>
+  <div id="tab-chat" style="display:none">
+  <div class="card votepopup" style="display:none" id="votewrap">
+    <h3><span data-icon="star" data-size="14"></span> Hora da votação!</h3>
+    <p id="votetitle" class="muted"></p>
+    <div class="stars" id="stars">
+      <button data-v="1">⭐</button><button data-v="2">⭐</button><button data-v="3">⭐</button>
+      <button data-v="4">⭐</button><button data-v="5">⭐</button>
+    </div>
+    <div class="muted">soma da galera: <b id="vsum">0</b> · fecha em <b id="mvsec">15</b>s</div>
+  </div>
+
+  <div class="card" style="margin:.6rem 1rem">
+    <h3><span data-icon="message" data-size="14"></span> Chat da party</h3>
+    <div id="chat" style="height:26vh"></div>
+    <form class="chatbar" id="chatform"><input id="chatin" placeholder="manda a braba…"><button>enviar</button></form>
+  </div>
+  </div>
+</div>
+
+<script src="/icons.js?v=5"></script>
+<script src="/app.js?v=20"></script>
+</body>
+</html>

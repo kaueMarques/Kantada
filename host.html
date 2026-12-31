@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Kantada da Galera 🦀 — Telão</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/crab.svg">
+</head>
+<body>
+<div id="player"></div>
+<video id="vid" style="display:none"></video>
+<audio id="audio" style="display:none"></audio>
+<div class="hud">
+  <div class="topline">
+    <img class="crab" src="/crab.svg" alt="Sirí">
+    <h1>Kantada da Galera</h1>
+    <span class="pill" id="online">0 online</span>
+    <span class="pill" id="modeline">SOLO</span>
+    <button class="ghost" id="tgl-lrc" title="legenda do sistema"><span data-icon="captions" data-size="15"></span> legenda</button>
+    <button class="ghost" id="playnext" title="tocar próxima"><span data-icon="play" data-size="15"></span></button>
+    <button class="ghost" id="playlast" title="repetir a última colocada na fila"><span data-icon="history" data-size="15"></span></button>
+    <button class="ghost" id="skip" title="pular música"><span data-icon="skip" data-size="15"></span></button>
+    <button class="ghost" id="fsbtn" title="tela cheia"><span data-icon="fullscreen" data-size="15"></span></button>
+    <button class="ghost" id="refreshbtn" title="atualizar página"><span data-icon="refresh" data-size="15"></span></button>
+    <button class="ghost" id="updatebtn" title="reiniciar e pegar atualizações"><span data-icon="zap" data-size="15"></span></button>
+    <button class="ghost" id="hudbtn" title="mostrar/ocultar HUD"><span data-icon="eyeoff" data-size="15"></span></button>
+  </div>
+
+  <div class="card scoreboard">
+    <h3><span data-icon="trophy" data-size="14"></span> Placar</h3>
+    <div class="team"><span id="teama">Golfinhos 🐬</span><b id="scorea">0</b></div>
+    <div class="team"><span id="teamb">Caranguejos 🦀</span><b id="scoreb">0</b></div>
+    <p class="muted" id="singerline"></p>
+  </div>
+  <div class="stage">
+    <div class="nowby" id="nowby"></div>
+    <div id="lyrics">🎤</div>
+  </div>
+
+  <aside>
+    <div class="card">
+      <h3><span data-icon="list" data-size="14"></span> Fila</h3><ul class="clean" id="queue"></ul>
+      <p class="muted">Celulares entram escaneando o QR:</p>
+      <img class="qr" src="/qr" alt="QR de entrada">
+    </div>
+    <div class="idle" id="idlebox" style="display:none">
+    <p class="idle-next muted" id="idlenext"></p>
+  </div>
+  <div class="card" id="votebanner" style="display:none">
+    <div class="big" style="text-align:center" id="votecount"></div>
+    <p class="muted" style="text-align:center">Dêm notas, <b id="vsec15">15</b>s…</p>
+  </div>
+  <div class="card" id="votewrap" style="display:none">
+      <h3><span data-icon="star" data-size="14"></span> Votação</h3>
+      <div class="big"><span id="vsum">0</span> <span class="muted" id="vcnt">(0 votos)</span></div>
+      <div class="muted">Fecha em <b id="vsec">30</b>s · <button id="closevote">fechar</button></div>
+    </div>
+    <div class="card">
+      <h3><span data-icon="message" data-size="14"></span> Chat da party</h3>
+      <div id="chat"></div>
+    </div>
+  </aside>
+</div>
+
+<script src="/icons.js"></script>
+<script src="/tv.js?v=36"></script>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "karaoke",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && sed 's/\bconst /var /g; s/\blet /var /g' src/host.js > /tmp/host_es5.js && esbuild /tmp/host_es5.js --bundle --format=iife --target=es5 --outfile=dist/tv.js && esbuild src/mobile.js --bundle --format=iife --target=chrome49 --outfile=dist/app.js && cp public/mestre.html public/mestre.js dist/",
+    "start": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
+  }
+}
