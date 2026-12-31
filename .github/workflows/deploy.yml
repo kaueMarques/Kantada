@@ -20,7 +20,7 @@ jobs:
           node-version: 22
 
       - name: Build
-        run: npm ci --omit=dev 2>/dev/null || npm install --omit=dev
+        run: npm install --no-audit --no-fund
       - run: npm run build
 
       - name: Setup SSH
