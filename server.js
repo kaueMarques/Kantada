@@ -708,7 +708,9 @@ async function startNext() {
       }
       if (file) {
         mode = "media";
-        await hlsPrepare(yt_id, file);
+        hlsPrepare(yt_id, file).then(ok => {
+          if (!ok) console.error(`falha ao preparar HLS para ${yt_id}`);
+        }).catch(err => console.error(`falha ao preparar HLS para ${yt_id}:`, err));
         media_url = song.media || `/media/${song.yt_id}.mp4`;
         if (!song.media) db.prepare("UPDATE songs SET media=? WHERE yt_id=?").run(media_url, song.yt_id);
       }
