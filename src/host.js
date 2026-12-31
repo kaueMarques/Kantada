@@ -34,10 +34,12 @@ function lrcTicker(getTime) {
 
 function stopAll() {
   singing = false; cancelAnimationFrame(rafId);
-  document.getElementById("audio").pause();
+  var a = document.getElementById("audio"), v = document.getElementById("vid");
+  a.pause(); v.pause();                              // um só som: pára tudo antes de tocar o próximo
+  if (a.getAttribute("src")) { a.removeAttribute("src"); a.load(); }   // audio velho não volta pelo watchdog
+  if (window.__pre) { try { window.__pre.pause(); window.__pre.removeAttribute("src"); window.__pre.load(); } catch (e) {} window.__pre = null; }
+  v.removeAttribute("src"); v.load(); v.style.display = "none";
   document.getElementById("votebanner").style.display = "none";
-  var v = document.getElementById("vid");
-  v.pause(); v.removeAttribute("src"); v.load(); v.style.display = "none";
   document.getElementById("votewrap").style.display = "none";
   document.getElementById("lyrics").innerHTML = "🎤";
 }
@@ -65,7 +67,14 @@ function playNow(now) {
       window.__pendingSeek = null;
       if (t && isFinite(t) && v.duration && t < v.duration) { try { v.currentTime = t; } catch (e) {} }
     };
-    v.play().then(() => { soundUnlocked = true; }).catch(() => { window.__pendingVid = now.media_url; unlockSound(); });
+    var tryPlayV = function (n) {
+      var p = v.play();
+      if (p && p.catch) p.catch(function () {
+        if (n > 0) setTimeout(function () { tryPlayV(n - 1); }, 800);
+        else { window.__pendingVid = now.media_url; unlockSound(); }
+      });
+    };
+    tryPlayV(4);
     singing = true;
     lrcTicker(() => v.currentTime || 0);
     v.onended = () => send("songEnd");
@@ -84,15 +93,26 @@ function playNow(now) {
       window.__pendingSeek = null;
       if (t && isFinite(t) && a.duration && t < a.duration) { try { a.currentTime = t; } catch (e) {} }
     };
-    a.play().then(() => { soundUnlocked = true; }).catch(() => {
-      if (!soundUnlocked) { window.__pendingAudio = now.audio_url; unlockSound(); }
-    });
+    var tryPlayA = function (n) {
+      var p = a.play();
+      if (p && p.catch) p.catch(function () {
+        if (n > 0) setTimeout(function () { tryPlayA(n - 1); }, 800);
+        else if (!soundUnlocked) { window.__pendingAudio = now.audio_url; unlockSound(); }
+      });
+    };
+    tryPlayA(4);
     singing = true;
     lrcTicker(() => a.currentTime || 0);
       a.onended = () => send("songEnd");
   }
 }
 
+setInterval(function () {                        // autoplay da TV: retenta retomar mídia pausada
+  if (!singing || !state || state.phase !== "singing") return;
+  var v = document.getElementById("vid"), a = document.getElementById("audio");
+  if (v && v.src && v.paused && v.readyState >= 2) { var p1 = v.play(); if (p1 && p1.catch) p1.catch(function () {}); }
+  if (a && a.src && a.paused && a.readyState >= 2) { var p2 = a.play(); if (p2 && p2.catch) p2.catch(function () {}); }
+}, 3000);
 var actx = new (window.AudioContext || window.webkitAudioContext)();
 var playAt = actx.currentTime;
 function onAudio(chunk) {           // PCM Int16 mono 16 kHz do celular do cantor
@@ -150,7 +170,7 @@ function onMsg(m) {
     t.className = "queued-toast";
     t.textContent = "🎵 " + m.title + " · escolhida por " + m.by;
     document.body.appendChild(t);
-    setTimeout(function () { t.remove(); }, 3000);
+    setTimeout(function () { t.remove(); }, 5000);
   }
   else if (m.type === "dlProgress") {
     var box = document.getElementById("dlbar");
@@ -390,7 +410,9 @@ document.getElementById("updatebtn").onclick = () => {       // reinício comple
     }).catch(function () { location.reload(true); });
   } else location.reload(true);
 };
-var showLrc = true;
+var showLrc = false;                                   // legenda inicia desligada
+document.getElementById("lyrics").style.display = "none";
+document.getElementById("tgl-lrc").textContent = "🅐 legenda ✗";
 document.getElementById("tgl-lrc").onclick = () => {
   showLrc = !showLrc;
   document.getElementById("lyrics").style.display = showLrc ? "" : "none";

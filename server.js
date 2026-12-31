@@ -121,15 +121,7 @@ async function searchMusic(q) {
         return hit.length ? hit : [{ id: `yt:${id}`, title: "Vídeo do YouTube", artist: "YouTube" }];
       });
   }
-  const yt = await ytSearch(q);
-  if (yt.length) return yt;
-  const it = await jget(`https://itunes.apple.com/search?media=music&limit=10&term=${encodeURIComponent(q)}`);
-  return (it.results || []).map(t => ({
-    id: `it:${t.trackId}`,
-    title: t.trackName, artist: t.artistName,
-    audio_url: t.previewUrl, artwork: (t.artworkUrl100 || "").replace("100x100", "300x300"),
-    duration: t.trackTimeMillis ? t.trackTimeMillis / 1000 : 0,
-  }));
+  return ytSearch(q);                     // só vídeo do YouTube: aqui é tudo vídeo
 }
 async function fetchLrc(title, artist) {
   const clean = title.replace(/\s*\([^)]*\)/g, "").trim();
@@ -153,20 +145,9 @@ async function fetchLrc(title, artist) {
   return "";
 }
 async function resolveTrack(q) {   // lrc na hora do add (fila pode ficar pronta com legenda)
-  if (q.startsWith("yt:")) {
-    const yt_id = q.slice(3);
-    return { mode: "yt", yt_id };
-  }
-  const it = await jget(`https://itunes.apple.com/lookup?id=${q.slice(3)}`);
-  const t = (it.results || [])[0];
-  if (!t) throw new Error("faixa não encontrada");
-  const lyrics = await fetchLrc(t.trackName, t.artistName);
-  return {
-    mode: "audio", audio_url: t.previewUrl,
-    artwork: (t.artworkUrl100 || "").replace("100x100", "300x300"),
-    duration: t.trackTimeMillis ? t.trackTimeMillis / 1000 : 0,
-    lyrics,
-  };
+  if (!q.startsWith("yt:")) throw new Error("só vídeo do YouTube é aceito");
+  const yt_id = q.slice(3);
+  return { mode: "yt", yt_id };
 }
 
 const DIST = path.join(__dirname, "dist");
@@ -220,7 +201,7 @@ function downloadYt(ytId) {                       // baixa mp4 e devolve caminho
   return new Promise(res => {
     let lastPct = -1, buf = "";
     const p = require("child_process").spawn("yt-dlp", [
-      "-f", "bv*[height<=720][vcodec^=avc1][profile<=Main][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4][vcodec^=avc1]/bv*[height<=720][vcodec^=avc1]+ba/b[height<=720][vcodec^=avc1]/bv*[height<=720]+ba/b",
+      "-f", "bv*[height<=720][vcodec^=avc1][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4][vcodec^=avc1]/bv*[height<=720][vcodec^=avc1]+ba/b[height<=720][vcodec^=avc1]/bv*[height<=720]+ba/b",
       "--newline", "--merge-output-format", "mp4", "-o", out, `https://youtu.be/${ytId}`,
     ], { stdio: ["ignore", "pipe", "pipe"] });
     const onLine = d => {
@@ -681,9 +662,25 @@ async function startNext() {
     await new Promise(r => setTimeout(r, secs * 1000));
     if (song.mode === "yt" && song.yt_id) {
       if (!cached) broadcast({ type: "sys", text: "⬇️ baixando música pro telão…" });
-      const file = cached ? path.join(MEDIA, song.yt_id + ".mp4") : await downloadYt(song.yt_id);
+      let file = cached ? path.join(MEDIA, song.yt_id + ".mp4") : await downloadYt(song.yt_id);
+      if (!file) {                                     // sem player do YouTube: só a nossa mídia
+        broadcast({ type: "sys", text: "⏳ download ainda não terminou — aguardando…" });
+        const t0 = Date.now();
+        while (!file && Date.now() - t0 < 90_000) {
+          await new Promise(r => setTimeout(r, 5000));
+          file = fs.existsSync(path.join(MEDIA, song.yt_id + ".mp4")) ? path.join(MEDIA, song.yt_id + ".mp4")
+                                                                      : await downloadYt(song.yt_id);
+        }
+      }
       if (file) { mode = "media"; media_url = `/media/${song.yt_id}.mp4`; }
-      else broadcast({ type: "sys", text: "⚠️ download falhou, usando player do YouTube" });
+      else {                                            // desiste dessa: marca e segue pra próxima
+        db.prepare("UPDATE songs SET status='error' WHERE id=?").run(song.id);
+        broadcast({ type: "sys", text: "⚠️ não consegui baixar essa — pulando pra próxima" });
+        pruneMedia();
+        state.now = null; state.phase = "idle";
+        setTimeout(startNext, 200);                     // roda depois do finally (busy liberado)
+        return;
+      }
       pruneMedia();
     }
     state.now = {
@@ -698,9 +695,15 @@ async function startNext() {
   } finally { state.busy = false; }
   broadcast({ type: "room", state: roomState() });
 }
-function songEnd() {                 // fim da música -> 30s de votação -> próxima
+function songEnd() {                 // fim da música: fila com próxima? toca logo; fila vazia? 15s de votação
   state.skipVotes = new Set();
   if (state.phase !== "singing" || !state.now) return;
+  const temFila = !!db.prepare("SELECT id FROM songs WHERE status='queued' LIMIT 1").get();
+  if (temFila) {
+    finishSong();
+    startNext();                     // encadeia imediatamente
+    return;
+  }
   state.phase = "voting";
   broadcast({ type: "phase", phase: "voting", secs: 15 });
   broadcast({ type: "room", state: roomState() });

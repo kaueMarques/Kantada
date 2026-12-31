@@ -16,7 +16,10 @@ function onMsg(ev) {
     state = m.state; render();
     if (myName) { document.getElementById("login").style.display = "none"; document.getElementById("app").style.display = ""; }
   }
-  else if (m.type === "chat" || m.type === "sys") chatAdd(m.type === "sys" ? `<span class="sys">${m.text}</span>` : `<b>${m.name}:</b> ${m.text.replace(/</g, "&lt;")}`);
+  else if (m.type === "chat" || m.type === "sys") {
+    if (m.type === "sys" && /limpou a fila/.test(m.text)) window.toast("🧹 fila limpa!");
+    chatAdd(m.type === "sys" ? `<span class="sys">${m.text}</span>` : `<b>${m.name}:</b> ${m.text.replace(/</g, "&lt;")}`);
+  }
   else if (m.type === "votes") document.getElementById("vsum").textContent = m.sum;
   else if (m.type === "now") {
     document.getElementById("nowbar").style.display = "";
@@ -335,33 +338,7 @@ function fxLabel(name) {
     .replace(/\s+/g, " ")
     .trim().slice(0, 34) || "efeito";
 }
-function loadFx() {
-  fetch("/fx?q=rodrigo faro").then(x => x.json()).catch(() => []).then(list => {
-    var box = document.getElementById("fxlist");
-    if (!list.length) { box.textContent = "efeitos indisponíveis agora"; return; }
-    box.innerHTML = "";
-    var sel = document.createElement("select");
-    sel.id = "fxsel";
-    list.forEach(function (fx) {
-      var o = document.createElement("option");
-      o.value = fx.src;
-      o.textContent = fxLabel(fx.name);
-      sel.appendChild(o);
-    });
-    var b = document.createElement("button");
-    b.className = "sec"; b.style.width = "100%"; b.style.marginTop = ".4rem";
-    b.textContent = "tocar efeito";
-    b.onclick = function () {
-      var src = sel.value;
-      var name = sel.options[sel.selectedIndex].textContent;
-      send("fx", { src: src, name: name });
-      b.textContent = "tocando…";
-      setTimeout(function () { b.textContent = "tocar efeito"; }, 1200);
-    };
-    box.appendChild(sel); box.appendChild(b);
-  });
-}
-loadFx();
+function loadFx() {}   // efeitos de áudio ocultos (server continua suportando "fx")
 function chatAdd(html) {
   const c = document.getElementById("chat");
   c.insertAdjacentHTML("beforeend", `<div>${html}</div>`); c.scrollTop = 1e9;

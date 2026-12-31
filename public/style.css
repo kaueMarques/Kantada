@@ -54,9 +54,9 @@ header h1 { font-size: 1.25rem; letter-spacing: .01em; }
   background: rgba(15,32,39,.85); color: #fff; border-radius: 14px; padding: .65em 1.1em;
   font-size: clamp(13px, 1.8vh, 20px); font-weight: 600; text-shadow: 0 1px 4px rgba(0,0,0,.8);
   box-shadow: 0 6px 24px rgba(0,0,0,.35); }
-.nowby { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); z-index: 35;
-  font-size: clamp(14px, 1.9vh, 22px); font-weight: 700; color: #fff; text-align: center;
-  text-shadow: 0 2px 8px rgba(0,0,0,.95); opacity: .92; max-width: 92vw; }
+.nowby { position: fixed; top: calc(env(safe-area-inset-top, 0px) + .55rem); right: 1rem; z-index: 35;
+  font-size: clamp(13px, 1.8vh, 20px); font-weight: 700; color: #fff; text-align: right;
+  text-shadow: 0 2px 8px rgba(0,0,0,.95); opacity: .92; max-width: 44vw; }
 .lrc-singer {
   font-size: clamp(16px, 2.2vh, 26px);
   font-weight: 700;
