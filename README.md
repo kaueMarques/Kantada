@@ -131,7 +131,7 @@ Abra `http://IP-DA-VPS/` na TV e `http://IP-DA-VPS/m` no celular.
 
 | O que | Onde | Padrão |
 |---|---|---|
-| Login do mestre | `server.js` → `const ADMIN` | `kaue` / `080167` (mude!) |
+| Login do mestre | `/etc/kantada/env` na VPS (fora do repo) | `ADMIN_USER` / `ADMIN_PASS` via env |
 | Porta do app | `server.js` → `PORT` | `55555` |
 | Limite da fila pré-baixada | `server.js` → `DL_CAP` | 10 músicas |
 | Teto do cache de vídeos | `server.js` → `DL_LIMIT` | 5 GB (poda em 4.5 GB) |
