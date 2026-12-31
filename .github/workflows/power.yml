@@ -1,0 +1,60 @@
+name: Liga/Desliga servidor
+
+on:
+  issues:
+    types: [opened]
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      action: ${{ steps.gate.outputs.action }}
+    steps:
+      - id: gate
+        # só o dono do repo pode acionar
+        if: github.event.issue.user.login == 'kaueMarques'
+        run: |
+          T=$(echo "${{ github.event.issue.title }}" | tr '[:upper:]' '[:lower:]')
+          if echo "$T" | grep -qi "desligar"; then echo "action=desligar" >> $GITHUB_OUTPUT; fi
+          if echo "$T" | grep -qi "ligar"; then echo "action=ligar" >> $GITHUB_OUTPUT; fi
+
+  executa:
+    needs: gate
+    if: needs.gate.outputs.action != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Executar na VPS
+        id: vps
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$KEY" > ~/.ssh/kantada
+          chmod 600 ~/.ssh/kantada
+          ssh-keyscan -H 191.252.243.113 >> ~/.ssh/known_hosts
+          if [ "${{ needs.gate.outputs.action }}" = "desligar" ]; then
+            R=$(ssh -i ~/.ssh/kantada root@191.252.243.113 "systemctl stop kantada && systemctl is-active kantada || echo 'inativo (stopped)'" 2>&1)
+          else
+            R=$(ssh -i ~/.ssh/kantada root@191.252.243.113 "systemctl start kantada && sleep 2 && systemctl is-active kantada && curl -sf http://localhost:55555/ -o /dev/null && echo 'telao OK'" 2>&1)
+          fi
+          echo "resultado<<EOF" >> $GITHUB_OUTPUT
+          echo "$R" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Comentar na issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          AC="${{ needs.gate.outputs.action }}"
+          if [ "$AC" = "desligar" ]; then
+            printf '🛑 **Sistema desligado** pelo mestre.\n\n```\n%s\n```\n' "${{ steps.vps.outputs.result }}" > /tmp/c.txt
+          else
+            printf '▶️ **Sistema ligado** pelo mestre.\n\n```\n%s\n```\n' "${{ steps.vps.outputs.result }}" > /tmp/c.txt
+          fi
+          gh issue comment ${{ github.event.issue.number }} --body-file /tmp/c.txt
+
+      - name: Fechar issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh issue close ${{ github.event.issue.number }} -r "completed"
