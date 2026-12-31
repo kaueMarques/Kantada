@@ -287,7 +287,7 @@ function idleLoop(on2) {
 function render() {
   document.getElementById("online").textContent = `${state.usersOnline} online`;
   var idle = !state.now && state.phase === "idle";
-  idleLoop(idle);
+  idleLoop(idle && state.features && state.features.beachVideoAutoplay);
   var box = document.getElementById("idlebox");
   box.style.display = idle ? "" : "none";
   box.style.visibility = idle ? "" : "hidden";

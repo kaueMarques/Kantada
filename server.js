@@ -9,6 +9,8 @@ const { DatabaseSync } = require("node:sqlite");
 
 const PORT = process.env.PORT || 55555;
 const YT_API_KEY = process.env.YOUTUBE_API_KEY || "";
+const BEACH_VIDEO_ID = "cB_CwY9dhrA";
+const ENABLE_BEACH_VIDEO_AUTOPLAY = process.env.ENABLE_BEACH_VIDEO_AUTOPLAY === "true";
 
 const db = new DatabaseSync(path.join(__dirname, "cantada.db"));
 db.exec(`
@@ -41,6 +43,10 @@ CREATE TABLE IF NOT EXISTS party (
 );
 `);
 try { db.exec("ALTER TABLE songs ADD COLUMN media TEXT DEFAULT ''"); } catch {}
+if (!ENABLE_BEACH_VIDEO_AUTOPLAY) {
+  db.prepare("DELETE FROM songs WHERE status='queued' AND yt_id=? AND added_by=?")
+    .run(BEACH_VIDEO_ID, "karaokês do servidor");
+}
 
 const TEAM_A = "Golfinhos 🐬", TEAM_B = "Caranguejos 🦀";
 const kv = {
@@ -84,6 +90,7 @@ function roomState() {
   return { phase: state.phase, now: state.now, queue, votes, usersOnline: state.users.size,
     rotation: state.rotation, teams: { a: TEAM_A, b: TEAM_B, scores: state.scores },
     gameMode: state.gameMode, top, partyScore: state.partyScore,
+    features: { beachVideoAutoplay: ENABLE_BEACH_VIDEO_AUTOPLAY },
     proposal: state.modeVotes.size ? { votes: [...state.modeVotes], total: state.users.size - 1 } : null };
 }
 function pushFull(ws, user) {
@@ -639,7 +646,8 @@ async function handle(m, ws, user) {
       if (!state.now) {                                       
         const nxt = db.prepare("SELECT * FROM songs WHERE status='queued' ORDER BY id LIMIT 1").get();
         if (nxt) { startNext(); break; }
-        const cached = fs.readdirSync(MEDIA).filter(f => f.endsWith(".mp4"));
+        const cached = fs.readdirSync(MEDIA).filter(f => f.endsWith(".mp4")
+          && (ENABLE_BEACH_VIDEO_AUTOPLAY || f !== BEACH_VIDEO_ID + ".mp4"));
         if (cached.length) {
           const id = cached[0].replace(/\.mp4$/, "");
           const meta = db.prepare("SELECT title,artist FROM songs WHERE yt_id=? ORDER BY id DESC LIMIT 1").get(id) || { title: id, artist: "" };
