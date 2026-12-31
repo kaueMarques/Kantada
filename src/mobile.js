@@ -10,7 +10,7 @@ let myVotes = {}, stream = null, proc = null, actx = null;
 function send(type, extra) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type, ...extra })); }
 
 function onMsg(ev) {
-  if (ev.data instanceof ArrayBuffer) return;      // mobile não recebe áudio
+  if (ev.data instanceof ArrayBuffer) return;      
   const m = JSON.parse(ev.data);
   if (m.type === "room") {
     state = m.state; render();
@@ -77,7 +77,7 @@ function connect() {
 connect();
 
 function enter(name) {
-  try { document.documentElement.requestFullscreen().catch(() => {}); } catch {}   // gesture de "entrar" permite fullscreen no celular
+  try { document.documentElement.requestFullscreen().catch(() => {}); } catch {}
   myName = name;
   localStorage.setItem("kantada-name", name);
   send("hello", { role: "guest", name });
@@ -261,7 +261,7 @@ function startMic() {
  function clearQueue() {
    if (confirm("Limpar toda a fila de músicas?")) { send("clearQueue"); window.toast("🧹 fila limpa!"); }
  }
-var lrcOn = true;                       // estado do telão (assume ligado)
+var lrcOn = true;                       
 var micLyrOn = false;
 window.toggleMicLyrics = function () {
   micLyrOn = !micLyrOn;
@@ -304,7 +304,7 @@ window.askMicPerm = function () {
     return;
   }
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (media) {
-    stream = media;                          // guarda a stream para o "ligar minha voz" reutilizar
+    stream = media;
     st.textContent = "✅ permissão liberada — toque em ligar minha voz";
     document.getElementById("micbtn").focus();
   }).catch(function (err) {
@@ -338,7 +338,7 @@ function fxLabel(name) {
     .replace(/\s+/g, " ")
     .trim().slice(0, 34) || "efeito";
 }
-function loadFx() {}   // efeitos de áudio ocultos (server continua suportando "fx")
+function loadFx() {}
 function chatAdd(html) {
   const c = document.getElementById("chat");
   c.insertAdjacentHTML("beforeend", `<div>${html}</div>`); c.scrollTop = 1e9;

@@ -48,13 +48,13 @@ const kv = {
 };
 const state = {
   phase: "idle", now: null, users: new Map(),
-  rotation: kv.get("rotation", []),                       // nomes na fila de cantores
-  teamOf: new Map(kv.get("teamOf", [])),                  // nome -> time
+  rotation: kv.get("rotation", []),                       
+  teamOf: new Map(kv.get("teamOf", [])),                  
   scores: { [TEAM_A]: kv.get(TEAM_A, 0), [TEAM_B]: kv.get(TEAM_B, 0) },
-  gameMode: kv.get("gameMode", "solo"),                   // solo | competitivo | times
-  individual: kv.get("individual", {}),                   // solo: nome -> pontos
-  partyScore: kv.get("partyScore", 0),                    // times: pontos da galera toda
-  modeVotes: new Map(),                                   // proposta em aberto: nome -> aceitou?
+  gameMode: kv.get("gameMode", "solo"),                   
+  individual: kv.get("individual", {}),                   
+  partyScore: kv.get("partyScore", 0),                    
+  modeVotes: new Map(),                                   
 };
 let nextUserId = 1;
 function saveParty() {
@@ -113,7 +113,7 @@ function ytSearch(q) {
 }
 async function searchMusic(q) {
   const link = q.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{11})/);
-  if (link) {                                     // link colado na busca: caça esse vídeo direto
+  if (link) {                                     
     const id = link[1];
     return ytSearch(`https://www.youtube.com/watch?v=${id}`)
       .then(l => {
@@ -121,7 +121,7 @@ async function searchMusic(q) {
         return hit.length ? hit : [{ id: `yt:${id}`, title: "Vídeo do YouTube", artist: "YouTube" }];
       });
   }
-  return ytSearch(q);                     // só vídeo do YouTube: aqui é tudo vídeo
+  return ytSearch(q);                     
 }
 async function fetchLrc(title, artist) {
   const clean = title.replace(/\s*\([^)]*\)/g, "").trim();
@@ -144,7 +144,7 @@ async function fetchLrc(title, artist) {
   }
   return "";
 }
-async function resolveTrack(q) {   // lrc na hora do add (fila pode ficar pronta com legenda)
+async function resolveTrack(q) {   
   if (!q.startsWith("yt:")) throw new Error("só vídeo do YouTube é aceito");
   const yt_id = q.slice(3);
   return { mode: "yt", yt_id };
@@ -155,10 +155,10 @@ const MEDIA = path.join(__dirname, "media");
 const FXDIR = path.join(MEDIA, "fx");
 fs.mkdirSync(FXDIR, { recursive: true });
 const downloading = new Set();
-const DL_CAP = 10;                       // baixa as 10 primeiras da fila; o resto entra em sequência
-const MEDIA_MAX = 5 * 1024 ** 3;         // pasta de mídia: teto de 5 GB
-const MEDIA_SOFT = 4.5 * 1024 ** 3;      // aos 4.5 GB apaga o mais antigo
-function pruneMedia() {                            // apaga o mais antigo quando passa do teto
+const DL_CAP = 10;                       
+const MEDIA_MAX = 5 * 1024 ** 3;         
+const MEDIA_SOFT = 4.5 * 1024 ** 3;      
+function pruneMedia() {                            
   const keep = new Set();
   if (state.now && state.now.yt_id) keep.add(state.now.yt_id);
   for (const id of queueIds(10)) keep.add(id);
@@ -183,14 +183,14 @@ function pruneMedia() {                            // apaga o mais antigo quando
 function queueIds(n) {
   return db.prepare(`SELECT yt_id FROM songs WHERE status='queued' AND yt_id != '' ORDER BY id LIMIT ${n | 0}`).all().map(r => r.yt_id);
 }
-setInterval(() => {                                // mantém as primeiras DL_CAP da fila baixadas
+setInterval(() => {                                
   if (state.phase === "singing" || state.phase === "voting") return;
   for (const id of queueIds(DL_CAP)) if (!downloading.has(id) && !fs.existsSync(path.join(MEDIA, id + ".mp4"))) {
     downloadYt(id).then(() => pruneMedia());
-    break;                                         // um por vez, em sequência
+    break;                                         
   }
 }, 8000);
-function downloadYt(ytId) {                       // baixa mp4 e devolve caminho quando pronto
+function downloadYt(ytId) {                       
   const out = path.join(MEDIA, `${ytId}.mp4`);
   if (fs.existsSync(out)) return Promise.resolve(out);
   if (downloading.has(ytId)) return new Promise(res => {
@@ -292,7 +292,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
       return res.end(svg);
     }
-    if (url.pathname.startsWith("/media/")) {          // streaming local com suporte a Range
+    if (url.pathname.startsWith("/media/")) {          
       const file = path.join(MEDIA, path.basename(url.pathname));
       if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
       const size = fs.statSync(file).size;
@@ -308,7 +308,7 @@ const server = http.createServer(async (req, res) => {
       }
       return;
     }
-    if (url.pathname === "/fx") {                      // efeitos sonoros de myinstants (busca ao vivo)
+    if (url.pathname === "/fx") {                      
       const q = (url.searchParams.get("q") || "").trim();
       const page = await fetch(`https://www.myinstants.com/pt/search/?name=${encodeURIComponent(q || "rodrigo faro")}`,
         { headers: { "User-Agent": "Mozilla/5.0" } }).then(r => r.text());
@@ -323,7 +323,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       return res.end(JSON.stringify(list.slice(0, 12)));
     }
-    if (url.pathname.startsWith("/fxcache/")) {        // mp3 de efeito já baixado
+    if (url.pathname.startsWith("/fxcache/")) {        
       const file = path.join(FXDIR, path.basename(url.pathname));
       if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { "Content-Type": "audio/mpeg", "Cache-Control": "public, max-age=31536000" });
@@ -341,7 +341,7 @@ const server = http.createServer(async (req, res) => {
   const abs = path.join(DIST, file);
   if (!fs.existsSync(abs)) { res.writeHead(503); return res.end("rode `npm run build` primeiro"); }
     const buf = fs.readFileSync(abs);
-    const hashed = /\/assets\//.test(abs);          // arquivos com hash no nome podem viver 1 dia
+    const hashed = /\/assets\//.test(abs);
     res.writeHead(200, {
       "Content-Type": MIME[path.extname(abs)] || "application/octet-stream",
       "Cache-Control": hashed ? "public, max-age=31536000, immutable" : "no-cache",
@@ -365,13 +365,13 @@ function lanAddr() {
 const wss = new WebSocketServer({ server, path: "/ws" });
 wss.on("connection", (ws, req) => {
   const qs = new URL(req.url, "http://x").searchParams;
-  // tudo liberado: sem login, sem token
+
   const user = { id: nextUserId++, name: "", isHost: true, isSinger: false };
   state.users.set(ws, user);
   ws.on("message", (data, isBinary) => {
-    if (isBinary) return;                          // mic desabilitado por ora (atropelava a música na TV)
+    if (isBinary) return;                          
     let m; try { m = JSON.parse(data); } catch { return; }
-    user.chain = (user.chain || Promise.resolve())          // ordem garantida: addSong termina antes do playNext
+    user.chain = (user.chain || Promise.resolve())          
       .then(() => handle(m, ws, user))
       .catch(e => { try { ws.send(JSON.stringify({ type: "err", text: e.message })); } catch {} });
   });
@@ -429,11 +429,11 @@ async function handle(m, ws, user) {
              meta.duration || 0, meta.lyrics || "", user.name);
       const songId = (await db.prepare("SELECT last_insert_rowid() AS id").get()).id;
       if (meta.mode === "yt" && meta.yt_id && !fs.existsSync(path.join(MEDIA, meta.yt_id + ".mp4")))
-        downloadYt(meta.yt_id).then(() => pruneMedia());   // baixa já, em background
+        downloadYt(meta.yt_id).then(() => pruneMedia());   
       broadcast({ type: "songQueued", title: String(m.title || "").slice(0, 60), by: user.name });
       broadcast({ type: "room", state: roomState() });
-      if (!state.now && state.phase !== "singing") startNext();   // fila vazia: toca na hora
-      if (meta.lyrics === "") fetchLrc(m.title, m.artist || "").then(lrc => {   // letra chega async e atualiza em jogo
+      if (!state.now && state.phase !== "singing") startNext();   
+      if (meta.lyrics === "") fetchLrc(m.title, m.artist || "").then(lrc => {   
         if (!lrc) return;
         db.prepare("UPDATE songs SET lyrics=? WHERE id=?").run(lrc, songId);
         if (state.now && state.now.songId === songId) { state.now.lyrics = lrc; broadcast({ type: "lyrics", songId, lyrics: lrc }); }
@@ -452,17 +452,17 @@ async function handle(m, ws, user) {
       broadcast({ type: "sys", text: user.isSinger ? `🎤 ${user.name} vai cantar no microfone do celular` : `${user.name} desligou o microfone` });
       break;
     }
-    case "float": {                   // emoticon que sobe no telão
+    case "float": {                   
       const e = String(m.emoji || "").slice(0, 8);
       if (e) broadcast({ type: "float", emoji: e, name: user.name });
       break;
     }
-    case "floatMsg": {                // balãozinho com msg curta subindo
+    case "floatMsg": {                
       const t = String(m.text || "").slice(0, 60);
       if (t) broadcast({ type: "floatMsg", text: t, name: user.name });
       break;
     }
-    case "needLrc": {                                 // letra perdida: busca sob demanda p/ mp4 baixado
+    case "needLrc": {                                 
       if (!state.now || state.now.songId !== m.songId) break;
       fetchLrc(String(m.title || ""), String(m.artist || "")).then(lrc => {
         if (!lrc) return;
@@ -509,7 +509,7 @@ async function handle(m, ws, user) {
       break;
     }
     case "sync": pushFull(ws, user); break;
-    case "fx": {                                      // efeito sonoro: baixa e toca no telão
+    case "fx": {                                      
       const src = String(m.src || "");
       if (!/^https:\/\/(www\.)?myinstants\.com\/media\/sounds\/[^"&']+$/.test(src)) break;
       const file = path.join(FXDIR, cryptoHash(src) + ".mp3");
@@ -522,38 +522,38 @@ async function handle(m, ws, user) {
         .catch(() => ws.send(JSON.stringify({ type: "err", text: "efeito indisponível" })));
       break;
     }
-    case "clearQueue": {                              // limpa a fila de música
+    case "clearQueue": {                              
       db.prepare("DELETE FROM songs WHERE status='queued'").run();
       broadcast({ type: "sys", text: `${user.name} limpou a fila` });
       broadcast({ type: "room", state: roomState() });
       break;
     }
-    case "progress": {                                // telão reporta onde está (p/ retomar depois)
+    case "progress": {                                
       if (state.now && state.now.songId === m.songId) state.now.progress = m.t || 0;
       break;
     }
-    case "playLast": {                              // host apertou "último da fila": toca a música mais recente (mesmo já tocada)
+    case "playLast": {
       if (!user.isHost) break;
       const last = db.prepare("SELECT * FROM songs ORDER BY id DESC LIMIT 1").get();
       if (!last) break;
       db.prepare("UPDATE songs SET status='queued' WHERE id=?").run(last.id);
       db.prepare("UPDATE songs SET id=(SELECT COALESCE(MIN(id),0)-1 FROM songs) WHERE id=?").run(last.id);
-      if (state.now || state.phase === "voting") songEnd();     // corta o que estiver tocando
+      if (state.now || state.phase === "voting") songEnd();     
       else startNext();
       break;
     }
-    case "playItem": {                              // host clicou ▶ numa música específica da fila
+    case "playItem": {                              
       if (!user.isHost) break;
       const it = db.prepare("SELECT * FROM songs WHERE status='queued' AND id=?").get(m.songId);
       if (!it) break;
       db.prepare("UPDATE songs SET id=(SELECT COALESCE(MIN(id),0)-1 FROM songs WHERE status='queued') WHERE id=?").run(m.songId);
-      if (state.now || state.phase === "voting") songEnd();     // corta a atual e vai pra essa
+      if (state.now || state.phase === "voting") songEnd();     
       else startNext();
       break;
     }
     case "playNext": if (!user.isHost) break;
-      if (state.now && state.phase !== "idle") { try { ws.send(JSON.stringify({ type: "playNow", now: state.now })); } catch (e) {} break; }  // retoma o vídeo atual
-      if (!state.now) {                                       // nada tocando: primeira da fila; fila vazia -> pega do cache
+      if (state.now && state.phase !== "idle") { try { ws.send(JSON.stringify({ type: "playNow", now: state.now })); } catch (e) {} break; }  
+      if (!state.now) {                                       
         const nxt = db.prepare("SELECT * FROM songs WHERE status='queued' ORDER BY id LIMIT 1").get();
         if (nxt) { startNext(); break; }
         const cached = fs.readdirSync(MEDIA).filter(f => f.endsWith(".mp4"));
@@ -569,7 +569,7 @@ async function handle(m, ws, user) {
       startNext();
       break;
     case "setSinger": if (user.isHost) { state.now.singer = (m.name || "").slice(0, 40); broadcast({ type: "now", now: state.now, phase: "singing" }); } break;
-    case "beRotation": {                              // entrar/sair da fila de cantores
+    case "beRotation": {                              
       const name = user.name;
       const i = state.rotation.indexOf(name);
       if (m.on && i < 0) { state.rotation.push(name); broadcast({ type: "sys", text: `🎤 ${name} entrou na fila dos cantores` }); }
@@ -577,7 +577,7 @@ async function handle(m, ws, user) {
       saveParty(); broadcast({ type: "room", state: roomState() });
       break;
     }
-    case "proposeMode": {                             // propor modo; outros aceitam via popup
+    case "proposeMode": {                             
       if (!["solo", "competitivo", "times"].includes(m.mode)) break;
       state.proposedMode = m.mode;
       state.modeVotes = new Map([[user.name, true]]);
@@ -585,7 +585,7 @@ async function handle(m, ws, user) {
       broadcast({ type: "sys", text: `🎮 ${user.name} propôs modo ${m.mode.toUpperCase()} — aceitem na tela de vocês!` });
       break;
     }
-    case "modeVote": {                                // { accept: true|false }
+    case "modeVote": {                                
       if (!state.modeVotes.size || state.modeVotes.has(user.name)) break;
       state.modeVotes.set(user.name, !!m.accept);
       const proposer = state.modeVotes.keys().next().value;
@@ -596,7 +596,7 @@ async function handle(m, ws, user) {
         state.modeVotes = new Map(); state.proposedMode = null;
         broadcast({ type: "proposal", mode: null });
         broadcast({ type: "sys", text: `❌ proposta de modo recusada` });
-      } else if (accepted >= Math.ceil(others.length / 2)) {   // maioria: abas abertas sem votar não travam
+      } else if (accepted >= Math.ceil(others.length / 2)) {   
         state.gameMode = state.proposedMode;
         state.modeVotes = new Map(); state.proposedMode = null;
         saveParty();
@@ -624,7 +624,7 @@ async function handle(m, ws, user) {
       }
       break;
     }
-    case "skipVote": {                               // convidados votam para pular
+    case "skipVote": {                               
       if (state.phase !== "singing") break;
       state.skipVotes = state.skipVotes || new Set();
       state.skipVotes.add(user.name);
@@ -635,7 +635,7 @@ async function handle(m, ws, user) {
       break;
     }
     case "ping":   ws.send(JSON.stringify({ type: "pong", t: m.t })); break;
-    case "songEnd":  songEnd(); break;            // player avisou que a música acabou
+    case "songEnd":  songEnd(); break;            
     case "votingDone": if (user.isHost) closeVoting(); break;
     case "vote": {
       if (state.phase !== "voting" || !state.now) break;
@@ -657,13 +657,13 @@ async function startNext() {
     const singer = nextOnlineSinger();
     let mode = song.mode, yt_id = song.yt_id, media_url = "";
     const cached = song.mode === "yt" && song.yt_id && fs.existsSync(path.join(MEDIA, song.yt_id + ".mp4"));
-    const secs = cached ? 2 : 8;         // pronto em disco: 2s; precisa baixar: 8s de aviso antes de puxar
+    const secs = cached ? 2 : 8;         
     broadcast({ type: "countdown", secs, singer });
     await new Promise(r => setTimeout(r, secs * 1000));
     if (song.mode === "yt" && song.yt_id) {
       if (!cached) broadcast({ type: "sys", text: "⬇️ baixando música pro telão…" });
       let file = cached ? path.join(MEDIA, song.yt_id + ".mp4") : await downloadYt(song.yt_id);
-      if (!file) {                                     // sem player do YouTube: só a nossa mídia
+      if (!file) {                                     
         broadcast({ type: "sys", text: "⏳ download ainda não terminou — aguardando…" });
         const t0 = Date.now();
         while (!file && Date.now() - t0 < 90_000) {
@@ -673,12 +673,12 @@ async function startNext() {
         }
       }
       if (file) { mode = "media"; media_url = `/media/${song.yt_id}.mp4`; }
-      else {                                            // desiste dessa: marca e segue pra próxima
+      else {                                            
         db.prepare("UPDATE songs SET status='error' WHERE id=?").run(song.id);
         broadcast({ type: "sys", text: "⚠️ não consegui baixar essa — pulando pra próxima" });
         pruneMedia();
         state.now = null; state.phase = "idle";
-        setTimeout(startNext, 200);                     // roda depois do finally (busy liberado)
+        setTimeout(startNext, 200);                     
         return;
       }
       pruneMedia();
@@ -695,13 +695,13 @@ async function startNext() {
   } finally { state.busy = false; }
   broadcast({ type: "room", state: roomState() });
 }
-function songEnd() {                 // fim da música: fila com próxima? toca logo; fila vazia? 15s de votação
+function songEnd() {                 
   state.skipVotes = new Set();
   if (state.phase !== "singing" || !state.now) return;
   const temFila = !!db.prepare("SELECT id FROM songs WHERE status='queued' LIMIT 1").get();
   if (temFila) {
     finishSong();
-    startNext();                     // encadeia imediatamente
+    startNext();                     
     return;
   }
   state.phase = "voting";
@@ -733,15 +733,15 @@ function finishSong() {
 }
 
 function micFrame(data, user) {
-  if (!state.now || state.now.singer !== user.name) return;   // só transmite se for a vez de quem canta
+  if (!state.now || state.now.singer !== user.name) return;   
   for (const [ws, u] of state.users) if (u.isHost) ws.send(data, { binary: true });
 }
-setInterval(() => {                       // sem telão na sala, música não pode ficar presa
+setInterval(() => {                       
   if (state.phase === "singing" && ![...state.users.values()].some(u => u.isHost)) songEnd();
 }, 5000);
-setInterval(pruneMedia, 60_000);          // disco só com a atual e a próxima
+setInterval(pruneMedia, 60_000);          
 
-function prefetchFx() {                            // baixa antes os efeitos de Faro e Ratinho + música de espera
+function prefetchFx() {                            
   ["rodrigo faro", "ratinho"].forEach(term => {
     fetch(`https://www.myinstants.com/pt/search/?name=${encodeURIComponent(term)}`, { headers: { "User-Agent": "Mozilla/5.0" } })
       .then(r => r.text()).then(page => {
@@ -760,7 +760,7 @@ function prefetchFx() {                            // baixa antes os efeitos de 
   });
 }
 prefetchFx();
-(function seedTopKaraoke() {                       // pré-carrega os 10 karaokes mais cantados do BR
+(function seedTopKaraoke() {                       
   const TOP = [
     ["Evidências", "Chitãozinho & Xororó", "ePjtnSPFWK8"],
     ["Garota de Ipanema", "Tom Jobim & Vinícius de Moraes", "MGpAaS9byJs"],

@@ -35,8 +35,8 @@ function lrcTicker(getTime) {
 function stopAll() {
   singing = false; cancelAnimationFrame(rafId);
   var a = document.getElementById("audio"), v = document.getElementById("vid");
-  a.pause(); v.pause();                              // um só som: pára tudo antes de tocar o próximo
-  if (a.getAttribute("src")) { a.removeAttribute("src"); a.load(); }   // audio velho não volta pelo watchdog
+  a.pause(); v.pause();                              
+  if (a.getAttribute("src")) { a.removeAttribute("src"); a.load(); }   
   if (window.__pre) { try { window.__pre.pause(); window.__pre.removeAttribute("src"); window.__pre.load(); } catch (e) {} window.__pre = null; }
   v.removeAttribute("src"); v.load(); v.style.display = "none";
   document.getElementById("votebanner").style.display = "none";
@@ -45,7 +45,7 @@ function stopAll() {
 }
 
 var soundUnlocked = false;
-function unlockSound() {               // autoplay barrado: o próximo toque em qualquer lugar libera o som
+function unlockSound() {               
   try { actx.resume(); } catch {}
   soundUnlocked = true;
   if (window.__pendingAudio) { var a = document.getElementById("audio"); a.src = window.__pendingAudio; a.play().catch(() => {}); window.__pendingAudio = null; }
@@ -107,7 +107,7 @@ function playNow(now) {
   }
 }
 
-setInterval(function () {                        // autoplay da TV: retenta retomar mídia pausada
+setInterval(function () {                        
   if (!singing || !state || state.phase !== "singing") return;
   var v = document.getElementById("vid"), a = document.getElementById("audio");
   if (v && v.src && v.paused && v.readyState >= 2) { var p1 = v.play(); if (p1 && p1.catch) p1.catch(function () {}); }
@@ -115,7 +115,7 @@ setInterval(function () {                        // autoplay da TV: retenta reto
 }, 3000);
 var actx = new (window.AudioContext || window.webkitAudioContext)();
 var playAt = actx.currentTime;
-function onAudio(chunk) {           // PCM Int16 mono 16 kHz do celular do cantor
+function onAudio(chunk) {           
   var i16 = new Int16Array(chunk);
   var f32 = new Float32Array(i16.length);
   for (var i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
@@ -128,13 +128,13 @@ function onAudio(chunk) {           // PCM Int16 mono 16 kHz do celular do canto
 function onMsg(m) {
   if (m.type === "room") { state = m.state; render(); }
   else if (m.type === "now") { playNow(m.now); state && (state.phase = "singing"); }
-  else if (m.type === "playNow") {                              // host apertou play: retoma o vídeo atual (fullscreen nativo quando disponível)
+  else if (m.type === "playNow") {                              
     var pv = document.getElementById("vid");
     try {
       var pf = pv.play();
       if (pf && pf.then) pf.then(function () {
-        try { if (pv.webkitEnterFullscreen) pv.webkitEnterFullscreen();          // TV/Safari antigo
-              else if (pv.requestFullscreen) pv.requestFullscreen();             // browsers novos
+        try { if (pv.webkitEnterFullscreen) pv.webkitEnterFullscreen();          
+              else if (pv.requestFullscreen) pv.requestFullscreen();             
         } catch (e) {}
       }).catch(function () {});
     } catch (e) {}
@@ -148,7 +148,7 @@ function onMsg(m) {
   else if (m.type === "float") bubble(`<div class="emoji">${m.emoji}</div>`);
   else if (m.type === "floatMsg") bubble(`<div class="msg" data-who="${m.name.replace(/</g, "&lt;")}">${m.text.replace(/</g, "&lt;")}</div>`);
   else if (m.type === "chat" || m.type === "sys") chatAdd(m.type === "sys" ? `<span class="sys">${m.text}</span>` : `<b>${m.name}:</b> ${m.text.replace(/</g, "&lt;")}`);
-  else if (m.type === "countdown") {          // telão mostra a vez de quem canta e a contagem
+  else if (m.type === "countdown") {          
     var ly = document.getElementById("lyrics");
     var n = m.secs;
     ly.style.display = "";
@@ -189,17 +189,17 @@ function onMsg(m) {
     voteStart = Date.now();
     document.getElementById("votebanner").style.display = "";
   }
-  else if (m.type === "seek" && state && state.now && m.songId === state.now.songId) {   // retomar de onde parou (F5 no meio da música)
+  else if (m.type === "seek" && state && state.now && m.songId === state.now.songId) {   
     var v = document.getElementById("vid");
     if (v.readyState < 1) { window.__pendingSeek = m.t; }
     else { try { if (v.duration && m.t < v.duration) v.currentTime = m.t; } catch (e) {} }
   }
-  else if (m.type === "lyrics" && state && state.now && m.songId === state.now.songId) {   // letra chegou depois do play
+  else if (m.type === "lyrics" && state && state.now && m.songId === state.now.songId) {   
     lrc = parseLrc(m.lyrics);
     if (!singing && state.now.mode !== "yt") { var a = document.getElementById("audio"); singing = true; lrcTicker(() => a.currentTime || 0); }
   }
 }
-function bubble(inner) {             // emoticon/msg que sobe em posição aleatória da tela
+function bubble(inner) {             
   var b = document.createElement("div");
   b.className = "bubble";
   b.innerHTML = inner;
@@ -225,11 +225,11 @@ function connect() {
     clearInterval(hb);
     hb = setInterval(() => {
       var t0 = Date.now();
-      send("ping", { t: t0 });                     // mede latência pro indicador
+      send("ping", { t: t0 });                     
     }, 5000);
   };
   ws.onmessage = ev => {
-    if (ev.data instanceof ArrayBuffer) return;     // mic desabilitado por ora
+    if (ev.data instanceof ArrayBuffer) return;     
     var m = JSON.parse(ev.data);
     if (m.type === "pong") {
       var ms = Date.now() - m.t;
@@ -238,7 +238,7 @@ function connect() {
     } else onMsg(m);
   };
   ws.onclose = ev => {
-    if (ev.code === 4001) return;              // display não re-lança
+    if (ev.code === 4001) return;              
     setStatus("st-off", "● offline — reconectando…");
     clearInterval(hb);
     setTimeout(connect, backoff);
@@ -289,12 +289,11 @@ function render() {
   var qbtns = document.querySelectorAll(".qplay");
   for (var qb = 0; qb < qbtns.length; qb++) qbtns[qb].onclick = function () {
     send("playItem", { songId: parseInt(this.getAttribute("data-id"), 10) });
-    setVideoTab(true);                              // cai na aba do vídeo tocando
+    setVideoTab(true);                              
   };
   var vw = document.getElementById("votewrap");
   if (state.phase === "voting") vw.style.display = "";
 }
-
 
 function goFullscreen() {
   try { document.documentElement.requestFullscreen().catch(() => {}); } catch {}
@@ -311,7 +310,7 @@ if (!document.fullscreenElement) setTimeout(() => {
 document.addEventListener("fullscreenchange", () => {
   if (document.fullscreenElement) { var h = document.querySelector(".fsHint"); if (h) h.remove(); }
 });
-function speak(text) {                    // a TV fala (síntese de voz nativa do navegador)
+function speak(text) {                    
   try {
     var u = new SpeechSynthesisUtterance(text);
     u.lang = "pt-BR";
@@ -329,7 +328,7 @@ function setStatus(cls, label) {
   statusEl.className = cls;
   statusEl.textContent = label;
 }
-function fsOnce(ev) {                                       // um toque/tecla em qualquer lugar -> tela cheia + som
+function fsOnce(ev) {                                       
   if (!document.fullscreenElement) goFullscreen();
   if (!soundUnlocked) unlockSound();
   ["click", "keydown", "touchstart"].forEach(function (e) { document.removeEventListener(e, fsOnce, true); });
@@ -337,7 +336,7 @@ function fsOnce(ev) {                                       // um toque/tecla em
 ["click", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, fsOnce, true); });
 document.getElementById("refreshbtn").onclick = () => location.reload();
 var lastSeq = 0, pollTimer = null;
-(function startPoll() {                  // fallback de TV sem WS: puxa o estado a cada 2s
+(function startPoll() {                  
   if (!pollTimer) pollTimer = setInterval(poll, 2000);
 })();
 function blinkEye() {
@@ -349,7 +348,7 @@ function blinkEye() {
     if (++n >= 6) { clearInterval(iv); hud.style.opacity = ""; }
   }, 250);
 }
-function preloadNext() {                 // o próximo da fila já carrega no <video> fantasma: próximo play é instantâneo
+function preloadNext() {                 
   try {
     var q = state && state.queue || [];
     var nxt = q[0];
@@ -367,18 +366,18 @@ function poll() {
   x.open("GET", "/state?since=" + lastSeq, true);
   x.onreadystatechange = function () {
     if (x.readyState !== 4) return;
-    if (x.status !== 200) return;        // servidor fora: não mexe em nada, tenta de novo no próximo tick
+    if (x.status !== 200) return;        
     try {
       var r = JSON.parse(x.responseText);
       lastSeq = r.seq || lastSeq;
-      if (!r.changed) return;            // nada novo: não faz nada
+      if (!r.changed) return;            
       if (r.state) { state = r.state; render(); blinkEye(); }
       if (r.now) {
         var same = state.now && state.now.songId === r.now.songId;
-        if (!same) {                     // música diferente: playNow cuida (stopAll + play)
+        if (!same) {                     
           state = state || {}; state.now = r.now; playNow(r.now);
         } else {
-          // mesma música: não recarrega mídia; só guarda progress p/ retomada e atualiza letras estáticas
+
           if (state.now) {
             state.now.progress = r.now.progress;
             if (r.now.lyrics && r.now.lyrics !== state.now.lyrics) {
@@ -398,7 +397,7 @@ function poll() {
   };
   x.send(null);
 }
-document.getElementById("updatebtn").onclick = () => {       // reinício completo: limpa cache + PWA e busca tudo de novo
+document.getElementById("updatebtn").onclick = () => {       
   if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
     navigator.serviceWorker.getRegistrations().then(function (regs) {
       for (var i = 0; i < regs.length; i++) regs[i].unregister();
@@ -410,7 +409,7 @@ document.getElementById("updatebtn").onclick = () => {       // reinício comple
     }).catch(function () { location.reload(true); });
   } else location.reload(true);
 };
-var showLrc = false;                                   // legenda inicia desligada
+var showLrc = false;                                   
 document.getElementById("lyrics").style.display = "none";
 document.getElementById("tgl-lrc").textContent = "🅐 legenda ✗";
 document.getElementById("tgl-lrc").onclick = () => {
