@@ -779,16 +779,16 @@ function prefetchFx() {
 prefetchFx();
 (function seedTopKaraoke() {                       
   const TOP = [
-    ["Evidências", "Chitãozinho & Xororó", "ePjtnSPFWK8"],
+    ["Andar Com Fé", "Gilberto Gil", "PuUVslugZTs"],
+    ["Palco", "Gilberto Gil", "Y8WJFqw9ObI"],
+    ["Tudo Mais", "Gilberto Gil", "0dgiO23DGCI"],
+    ["Refazenda", "Gilberto Gil", "m5Lh-ezbSIM"],
+    ["Amor Azul", "Djavan", "D7vsEyM_5UM"],
+    ["Capim", "Djavan", "hp2-JuIDndQ"],
+    ["Flor de Lis", "Djavan", "CWNiLnjJbt0"],
+    ["Pétala", "Djavan", "Kb0N2ts4_R4"],
     ["Garota de Ipanema", "Tom Jobim & Vinícius de Moraes", "MGpAaS9byJs"],
-    ["Que Sera", "Djavan", "SSJH9EF1j-c"],
-    ["Trem-Bala", "Ana Vilela", "MA9UIZfUmLE"],
-    ["Deixe Acontecer", "Grupo Revelação", "Q7XXUXOQzO4"],
-    ["Escudo Anti-Sadness", "Dilsinho", "hR4XvYpO8aM"],
     ["Ovelha Negra", "Rita Lee", "D7oVY3vnv-A"],
-    ["Sina", "Djavan", "NQEg8eH3yFE"],
-    ["Eu Sei de Cor", "MC Maneirinho", "TnUlTa4Jx-Y"],
-    ["Batom de Cereja", "Israel & Rodolffo", "fS1xJpAUbgY"],
   ];
   let done = 0;
   const next = () => {

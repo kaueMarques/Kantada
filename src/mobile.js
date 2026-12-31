@@ -77,7 +77,9 @@ function connect() {
 connect();
 
 function enter(name) {
-  try { document.documentElement.requestFullscreen().catch(() => {}); } catch {}
+  if (window.innerWidth <= 900) {
+    try { document.documentElement.requestFullscreen().catch(() => {}); } catch {}
+  }
   myName = name;
   localStorage.setItem("kantada-name", name);
   send("hello", { role: "guest", name });
