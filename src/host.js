@@ -1,6 +1,6 @@
 
 var state = null;
-var lrc = [], singing = false, rafId = 0, liveSources = [];
+var lrc = [], singing = false, rafId = 0;
 
 function parseLrc(txt) {
   var out = [];
@@ -34,9 +34,6 @@ function lrcTicker(getTime) {
 
 function stopAll() {
   singing = false; cancelAnimationFrame(rafId);
-  liveSources.forEach(function (src) { try { src.stop(); } catch (e) {} });
-  liveSources = [];
-  playAt = actx.currentTime;
   var a = document.getElementById("audio"), v = document.getElementById("vid");
   a.pause(); v.pause();                              
   if (a.getAttribute("src")) { a.removeAttribute("src"); a.load(); }   
@@ -124,19 +121,13 @@ setInterval(function () {
 }, 3000);
 var actx = new (window.AudioContext || window.webkitAudioContext)();
 var playAt = actx.currentTime;
-function onAudio(chunk) {
-  if (singing) return;
+function onAudio(chunk) {           
   var i16 = new Int16Array(chunk);
   var f32 = new Float32Array(i16.length);
   for (var i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
   var buf = actx.createBuffer(1, f32.length, 16000);
   buf.getChannelData(0).set(f32);
   var src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination);
-  liveSources.push(src);
-  src.onended = function () {
-    var i = liveSources.indexOf(src);
-    if (i !== -1) liveSources.splice(i, 1);
-  };
   if (playAt < actx.currentTime) playAt = actx.currentTime + 0.05;
   src.start(playAt); playAt += buf.duration;
 }
@@ -287,7 +278,7 @@ function idleLoop(on2) {
 function render() {
   document.getElementById("online").textContent = `${state.usersOnline} online`;
   var idle = !state.now && state.phase === "idle";
-  idleLoop(idle && state.features && state.features.beachVideoAutoplay);
+  idleLoop(idle);
   var box = document.getElementById("idlebox");
   box.style.display = idle ? "" : "none";
   box.style.visibility = idle ? "" : "hidden";
