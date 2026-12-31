@@ -15,8 +15,8 @@ jobs:
         if: github.event.issue.user.login == 'kaueMarques'
         run: |
           T=$(echo "${{ github.event.issue.title }}" | tr '[:upper:]' '[:lower:]')
-          if echo "$T" | grep -qi "desligar"; then echo "action=desligar" >> $GITHUB_OUTPUT; fi
           if echo "$T" | grep -qi "ligar"; then echo "action=ligar" >> $GITHUB_OUTPUT; fi
+          if echo "$T" | grep -qi "desligar"; then echo "action=desligar" >> $GITHUB_OUTPUT; fi
 
   executa:
     needs: gate
@@ -44,6 +44,7 @@ jobs:
       - name: Comentar na issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           AC="${{ needs.gate.outputs.action }}"
           if [ "$AC" = "desligar" ]; then
@@ -57,4 +58,5 @@ jobs:
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: gh issue close ${{ github.event.issue.number }} -r "completed"
