@@ -1,129 +1,128 @@
 # 🦀 Kantada da Galera
 
-Sistema de karaokê em rede para festas: a TV (telão) projeta o vídeo com a legenda sincronizada, e os convidados controlam tudo pelo celular — buscando músicas no YouTube, montando a fila, cantando pelo microfone do celular, trocando mensagens e votando no final de cada música.
+Karaoke multiusuário pra festa de ano novo: o **telão** (TV) exibe o clipe do YouTube com a **letra sincronizada em tempo real**, os convidados entram pelo **QR code** com o celular, montam a fila, votam, mandam balões e mensagens, formam times e disputam o placar — tudo em tempo real.
 
-**Layout de praia**, mascote Sirí (caranguejo), feito pra rodar em uma VPS barata (~1 GB RAM) e ser acessado por qualquer navegador — inclusive navegadores antigos de Smart TV Samsung (Tizen 2.4).
+Feito para rodar leve em uma VPS de 1 GB: sem framework, sem Docker, banco SQLite embutido no Node.
+
+---
+
+## Telas
+
+### Telão (TV)
+| | |
+|---|---|
+| ![Telão esperando](docs/tv-idle.webp) | ![Telão tocando](docs/tv-playing.webp) |
+| **Espera** — QR de entrada, placar, fila e chat | **Tocando** — vídeo fullscreen, HUD translúcido, indicador de conexão |
+
+![Legenda sincronizada](docs/tv-lyrics.webp)
+**Legenda karaoke** — linha atual em amarelo, com o nome de quem canta.
+
+### Celular
+| Buscar | Fila | Times |
+|---|---|---|
+| ![Buscar](docs/mobile-busca.png) | ![Fila](docs/mobile-fila.png) | ![Times](docs/mobile-times.png) |
+
+| Mic | Interagir | Karaokês | Chat |
+|---|---|---|---|
+| ![Mic](docs/mobile-mic.png) | ![Interagir](docs/mobile-interat.png) | ![Karaokês](docs/mobile-karaokes.png) | ![Chat](docs/mobile-chat.png) |
+
+- **Buscar**: pesquisa no YouTube; ao escolher, o servidor baixa o clipe e coloca na fila
+- **Fila**: cards com ▶ para tocar na hora, entrar/sair dos cantores, voto pra pular e limpar fila
+- **Times**: modo de jogo (solo/competitivo/times), escolha de time e placar
+- **Mic**: switch "ligar minha voz" (só na vez de quem canta) e letra da música atual
+- **Interagir**: emojis que sobem no telão, balões de mensagem, liga/desliga legenda
+- **Karaokês**: tudo que já está baixado no servidor — toca na hora, sem esperar
+- **Chat**: mensagens da party + avisos de download
 
 ---
 
 ## Como funciona
 
 ```
-                 ┌──────────────────────┐
-   VPS (Node 22) │  Kantada da Galera   │
-                 │  porta 80 (nginx)    │
-                 └──────┬───────┬───────┘
-                        │       │
-          ┌─────────────┘       └─────────────┐
-          ▼                                   ▼
-   📺 TELÃO (TV)                      📱 CELULARES (QR code)
-   http://SEU-IP/                     http://SEU-IP/m
-   - vídeo fullscreen                 - busca no YouTube
-   - legenda karaoke sincronizada     - fila / times / votação
-   - placar dos times                 - mic do celular (na sua vez)
-   - fila + chat + QR                 - emojis que sobem na TV
-   - controles do mestre              - chat da party
-                                      - karaokês prontos (cache)
+        ┌───────────────────────── VPS (191.x — sua) ─────────────────────────┐
+        │  server.js (Node 22 + SQLite embutido + WebSocket)                   │
+        │  yt-dlp + ffmpeg: baixa clipe 720p H.264 e serve por /media (Range)  │
+        └────────┬──────────────────────────────┬──────────────────────────────┘
+                 │ WS em tempo real + polling   │ vídeo/áudio stream
+        ┌────────▼────────┐            ┌────────▼────────┐
+        │   TELÃO (TV)    │            │   CELULARES     │
+        │  http://IP/     │            │  http://IP/m    │
+        │  video + letra  │◄── WS ─────│  busca, fila,   │
+        │  placar, chat   │            │  voto, mic, chat│
+        └─────────────────┘            └─────────────────┘
 ```
 
-### Fluxo da festa
-1. O mestre loga no telão (`/login` — usuário e senha definidos no servidor)
-2. Celulares escaneiam o **QR code** na tela → entram com um nome → escolhem time
-3. Cada um busca a música no YouTube pela aba **Buscar** → envia pra fila
-4. O servidor **baixa o clipe** (yt-dlp → mp4 H.264 720p com faststart) e a **letra sincronizada** (LRCLIB)
-5. A fila gira: countdown "🎤 vez de Fulano" → vídeo toca na TV com a legenda amarela
-6. Sem microfone? O cantor liga o **mic do celular** na aba 🎤 — a voz sai na TV (só na vez dele)
-7. No fim da música, **15s de votação**: cada celular dá uma nota; o telão soma e mostra o resultado
-8. Times competem — placar sempre à esquerda do telão
-
----
+1. Convidado escaneia o QR no telão → abre o celular já na party (PWA com cache)
+2. Busca a música → servidor **baixa o clipe do YouTube** em background (yt-dlp + ffmpeg, H.264 720p compatível com TVs antigas)
+3. Chega a vez → countdown com o nome de quem canta → clipe toca no telão com a letra sincronizada (LRCLIB)
+4. Termina → fila com próxima encadeia na hora; fila vazia abre **15s de votação** (nota 1–5 no celular)
+5. Notas somam no placar: solo (por pessoa), **times** (Golfinhos × Caranguejos) ou competitivo
 
 ## Rotas
 
 | Rota | O que é |
 |---|---|
-| `/` | **Telão** — a TV. Abre em modo exibição sempre; com login, ganha os controles |
-| `/m` | **Celulares** — o QR aponta pra cá (6 abas: Buscar, Fila, Times, Mic, Interagir, Chat) |
-| `/mestre` | **Painel do mestre** — login de sessão; ativar/desativar o sistema, zerar placar, limpar tudo |
-| `/login` | Login do mestre (também loga o telão como host, com controles) |
-| `/qr` | QR code puro (SVG), se precisar |
+| `/` | Telão — TV, tela de exibição |
+| `/m` | Celulares — app completo (QR aponta pra cá) |
+| `/qr` | QR code pronto pra exibir |
+| `/state?since=N` | Polling de fallback (usado pela TV antiga a cada 2s) |
+| `/cached` | Karaokês já baixados (aba Karaokês) |
+| `/media/<id>.mp4` | Streaming com Range |
 
-## Telão — controles na tela (só com login do mestre)
+## Controles do telão (topline)
 
 | Botão | Função |
 |---|---|
-| ▶ | Toca a próxima da fila; fila vazia → pega um karaokê já baixado; tocando → retoma |
-| 🕘 | **Repetir a última colocada na fila** (funciona mesmo depois de tocada) |
-| ⏭ | Pular a música atual |
-| 🅐 | Liga/desliga a legenda do sistema |
-| CC | Liga/desliga a legenda do YouTube (quando aplicável) |
+| ▶ | Toca próxima da fila; sem fila, pega um karaokê do servidor |
+| 🕘 | Repete a última música pedida (mesmo já tocada) |
+| ⏭ | Pula a atual |
+| 🅐 | Liga/desliga a legenda |
 | ⛶ | Tela cheia (qualquer toque na tela também ativa) |
-| 🔄 | Recarregar |
-| ⚡ | Reinício completo: limpa cache/PWA e pega updates |
-| 👁 | Atualizações chegando (piscada) + toggle HUD (esconde fila/placar/chat) |
+| ⟳ | Recarrega a página |
+| ⚡ | Reinício completo (limpa cache do navegador e pega updates) |
+| 👁 | Pisca quando chega atualização pelo polling |
 
-Na **fila** do telão, cada item tem um **▶** que toca aquela música na hora.
+**Canto inferior esquerdo**: indicador `● online · latência · N pessoas` (verde/vermelho) + atalho "tela cheia".
 
-## Celular — abas
-
-| Aba | O que tem |
-|---|---|
-| 🔍 Buscar | Busca no YouTube (via yt-dlp) ou cola um link |
-| 📋 Fila | Fila em cards, botão tocar, entrar/sair dos cantores, voto de pulada, limpar |
-| 👥 Times | Modo de jogo (solo/competitivo/times) com aprovação, escolha de time, placar |
-| 🎤 Mic | Permissão do mic + ligar voz (só transmite na sua vez) + letra em tempo real |
-| ✨ Interagir | Emojis que sobem na TV, efeitos sonoros, mensagem pro telão, toggle de legenda |
-| 🎬 Karaokês | O que já está baixado no servidor — toca na hora |
-| 💬 Chat | Chat da party |
-
-## Instalação — um script, uma linha
-
-Na VPS limpa (Ubuntu 24.04), da sua máquina:
+## Instalação (uma VPS nova)
 
 ```bash
-git clone https://github.com/kaueMarques/Kantada.git kantada
-cd kantada
+git clone https://github.com/kaueMarques/Kantada.git && cd Kantada
 ./scripts/deploy.sh root@SEU-IP
 ```
 
-O script faz TUDO sozinho na VPS remota (via SSH):
+O script instala Node 22 (com SQLite embutido), ffmpeg, nginx, yt-dlp (+ solver de assinatura do YouTube), clona o código, cria banco e mídia, gera o `/etc/kantada/env` com **senha do mestre aleatória** (imprime na tela, guarde), configura nginx (WS + streaming) e systemd com auto-restart.
 
-1. **Pacotes**: Node 22 (com o **banco de dados SQLite embutido** `node:sqlite` — não existe "servidor de banco" pra instalar, é um arquivo `cantada.db` gerenciado pelo próprio app), ffmpeg, nginx, git e **yt-dlp** (com o solver EJS dos desafios do YouTube)
-2. **Código**: clona o repo em `/opt/kantada` e roda o build (telão ES5 pra Tizen + mobile)
-3. **Banco + credenciais**: cria `cantada.db` com permissões `660` e gera **senha aleatória do mestre** em `/etc/kantada/env` — arquivo na VPS, nunca no repositório
-4. **nginx**: porta 80, proxy de WebSocket, timeouts longos pro streaming de vídeo
-5. **systemd**: serviço `kantada` com auto-restart em 3s se cair
+Depois de qualquer mudança: **commit + push em `master`** → o GitHub Actions faz o deploy sozinho na VPS (secret `VPS_SSH_KEY`).
 
-Ao final o script imprime os endereços e onde está a senha. Para atualizar depois de um `git pull`: rode o script de novo (é idempotente) — ele reconstrói e reinicia sem perder banco/mídia.
-
-> **Microfone do celular:** navegadores só liberam microfone em HTTPS. Sem domínio, gere um certificado auto-assinado e aponte um `listen 443 ssl` no nginx — o celular avisa do certificado (avançado → prosseguir), uma vez só.
+### Ligar/desligar pela issue do GitHub
+Abra uma issue com título **`ligar`** ou **`desligar`** (templates prontos): a Action executa na VPS e comenta o resultado na issue (só o dono aciona).
 
 ## Configuração
 
-| O que | Onde | Padrão |
+| O quê | Onde | Padrão |
 |---|---|---|
-| Login do mestre | `/etc/kantada/env` na VPS (fora do repo) | `ADMIN_USER` / `ADMIN_PASS` via env |
-| Porta do app | `server.js` → `PORT` | `55555` |
-| Limite da fila pré-baixada | `server.js` → `DL_CAP` | 10 músicas |
-| Teto do cache de vídeos | `server.js` → `DL_LIMIT` | 5 GB (poda em 4.5 GB) |
-| Times | `server.js` → `TEAM_A`/`TEAM_B` | Golfinhos 🐬 / Caranguejos 🦀 |
-| Karaokês pré-carregados | `server.js` → `PRELOAD` | 10 clássicos BR |
-| Votação | `songEnd()` | 15s |
+| Login do mestre | `/etc/kantada/env` → `ADMIN_USER`/`ADMIN_PASS` | gerado no deploy |
+| Porta do app | `server.js` → `PORT` | 55555 |
+| Fila pré-baixada | `server.js` → `DL_CAP` | 10 músicas |
+| Teto do cache | `server.js` → `MEDIA_MAX`/`MEDIA_SOFT` | 5 GB (apaga antigos a partir de 4.5 GB) |
+| Karaokês pré-carregados | `server.js` → `PRESET` | 10 mais cantados do Brasil |
+| Votação | `server.js` → `closeVoting` | 15s |
 
 ## Compatibilidade
 
-- **Smart TV Samsung (Tizen 2.4/2016+)**: build do telão é **ES5 puro** (sem arrow/const/let — verificado em `dist/tv.js`), vídeo **H.264 Main 720p + AAC + faststart** (spec oficial de 2016). WebSocket com fallback: se o WS da TV falhar, o telão faz **polling a cada 2s** em `/state?since=seq` e nunca interrompe a mídia em execução.
-- **Celulares**: qualquer navegador moderno (Android/Chrome, iOS/Safari). Interface estilo Apple, PWA removido a pedido.
-- **VPS 1 GB / 2 vCPU**: app usa ~30 MB RAM; o trabalho pesado (decoder) fica nos clientes.
+- **TV Samsung Tizen 2.4 (2016)**: telão em ES5 puro, H.264 720p + faststart, polling de 2s como rede de segurança (nunca interrompe a mídia em execução), player nativo fullscreen via `webkitEnterFullscreen`
+- **Celulares**: bundle moderno, PWA com service worker, HTTPS auto-assinado pro microfone (navegadores exigem contexto seguro)
+- **VPS 1 GB**: ~30 MB de RAM em repouso
 
-## Arquitetura técnica
+## Arquitetura
 
-- **Sem framework** — vanilla JS, ~2 dependências (`ws`, `qrcode`), build com Vite + esbuild
-- **Banco**: SQLite embutido (node:sqlite) — fila, votos, mensagens; sem serviço externo
-- **Tempo real**: WebSocket (broadcast por evento) + polling de segurança no telão
-- **Mídia**: yt-dlp baixa mp4 720p H.264 → ffmpeg remuxa com `+faststart` → servido com `Range` (206)
-- **Letra**: LRCLIB (formato .lrc) → ticker karaoke sincronizado pelo `currentTime` do player
-- **Mic**: AudioContext → PCM 16 kHz mono → binário no WS → WebAudio no telão (só o cantor da vez passa pelo servidor)
+- **Backend**: Node 22 puro (`http` + `ws` + `node:sqlite`), zero framework
+- **Banco**: SQLite (`cantada.db`) — fila, votos, placar, party; coluna `media` aponta pro **path do arquivo** (nunca binário no banco)
+- **Mídia**: `media/*.mp4` (yt-dlp → ffmpeg faststart), pruned a 4.5 GB
+- **Letra**: LRCLIB (sem API key), LRC sincronizado por `currentTime`
+- **Fallback da TV**: `GET /state?since=<seq>` a cada 2s; WS quando disponível
 
-## Licença
-Uso livre para a galera. 🌴
+## QA
+
+Suite automatizada (`/tmp/qa2.js` na máquina de dev): 18 verificações — 3 guests + host, fila de 10, mídia e letra sincronizadas, votação com soma, times, modos com aprovação unânime, chat, balões, efeitos, voto de pular, cache, polling e limpeza de fila. Última rodada: **18/18 ✅**.

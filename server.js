@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS party (
   k TEXT PRIMARY KEY, v TEXT NOT NULL
 );
 `);
+try { db.exec("ALTER TABLE songs ADD COLUMN media TEXT DEFAULT ''"); } catch {}
 
 const TEAM_A = "Golfinhos 🐬", TEAM_B = "Caranguejos 🦀";
 const kv = {
@@ -220,6 +221,7 @@ function downloadYt(ytId) {
     p.on("close", code => {
       downloading.delete(ytId);
       if (code !== 0) { broadcast({ type: "dlProgress", ytId, pct: -1 }); return res(null); }
+      db.prepare("UPDATE songs SET media=? WHERE yt_id=?").run("/media/" + ytId + ".mp4", ytId);
       const tmp = path.join(MEDIA, `__fs_${ytId}.mp4`);
       const fx = require("child_process").spawn("ffmpeg", ["-y", "-i", out, "-c", "copy", "-movflags", "+faststart", tmp], { stdio: ["ignore", "ignore", "ignore"] });
       fx.on("close", fc => {
@@ -366,7 +368,7 @@ const wss = new WebSocketServer({ server, path: "/ws" });
 wss.on("connection", (ws, req) => {
   const qs = new URL(req.url, "http://x").searchParams;
 
-  const user = { id: nextUserId++, name: "", isHost: true, isSinger: false };
+  const user = { id: nextUserId++, name: "", isHost: false, isSinger: false };
   state.users.set(ws, user);
   ws.on("message", (data, isBinary) => {
     if (isBinary) return;                          
@@ -381,6 +383,7 @@ wss.on("connection", (ws, req) => {
 async function handle(m, ws, user) {
   switch (m.type) {
     case "hello": {
+      user.isHost = m.role === "host";
       user.name = (m.name || "").slice(0, 24) || (user.isHost ? "telão" : "anônimo da praia");
       if (user.isHost && state.now) { ws.send(JSON.stringify({ type: "now", now: state.now, phase: state.phase })); if (state.now.progress) ws.send(JSON.stringify({ type: "seek", songId: state.now.songId, t: state.now.progress })); }
       if (!user.isHost && !state.rotation.includes(user.name)) { state.rotation.push(user.name); saveParty(); }
@@ -392,15 +395,17 @@ async function handle(m, ws, user) {
     case "playCached": {
       const yt_id = String(m.yt_id || "").slice(0, 24);
       if (!/^[\w-]{11}$/.test(yt_id) || !fs.existsSync(path.join(MEDIA, yt_id + ".mp4"))) break;
-      const known = db.prepare("SELECT id FROM songs WHERE yt_id=? ORDER BY id DESC LIMIT 1").get(yt_id);
+      const known = db.prepare("SELECT id,media FROM songs WHERE yt_id=? ORDER BY id DESC LIMIT 1").get(yt_id);
       const songId = known ? known.id : db.prepare(`INSERT INTO songs(title,artist,mode,yt_id,lyrics,added_by)
         VALUES (?,?,?,?,?,?)`).run(String(m.title || "").slice(0, 120), String(m.artist || "").slice(0, 80),
         "yt", yt_id, await fetchLrc(String(m.title || ""), String(m.artist || "")), user.name).lastInsertRowid;
+      const media = (known && known.media) || "/media/" + yt_id + ".mp4";
+      if (!known || !known.media) db.prepare("UPDATE songs SET media=? WHERE yt_id=?").run(media, yt_id);
       broadcast({ type: "sys", text: `${user.name} puxou do cache: ${m.title || yt_id}` });
       if (state.phase === "idle" || !state.now) {
         db.prepare("UPDATE songs SET status='done' WHERE id=?").run(songId);
         state.now = { songId, title: m.title || yt_id, artist: m.artist || "", mode: "media", yt_id,
-          audio_url: "", media_url: "/media/" + yt_id + ".mp4", artwork: "", duration: 0,
+          audio_url: "", media_url: media, artwork: "", duration: 0,
           lyrics: m.lyrics || "", singer: nextOnlineSinger(), addedBy: user.name };
         state.phase = "singing";
         broadcast({ type: "now", now: state.now, phase: "singing" });
@@ -672,7 +677,11 @@ async function startNext() {
                                                                       : await downloadYt(song.yt_id);
         }
       }
-      if (file) { mode = "media"; media_url = `/media/${song.yt_id}.mp4`; }
+      if (file) {
+        mode = "media";
+        media_url = song.media || `/media/${song.yt_id}.mp4`;
+        if (!song.media) db.prepare("UPDATE songs SET media=? WHERE yt_id=?").run(media_url, song.yt_id);
+      }
       else {                                            
         db.prepare("UPDATE songs SET status='error' WHERE id=?").run(song.id);
         broadcast({ type: "sys", text: "⚠️ não consegui baixar essa — pulando pra próxima" });
@@ -692,6 +701,14 @@ async function startNext() {
     state.phase = "singing";
     db.prepare("UPDATE songs SET status='done' WHERE id=?").run(song.id);
     broadcast({ type: "now", now: state.now, phase: "singing" });
+    if (!song.lyrics) fetchLrc(song.title, song.artist).then(lrc => {     
+      if (!lrc) return;
+      db.prepare("UPDATE songs SET lyrics=? WHERE id=?").run(lrc, song.id);
+      if (state.now && state.now.songId === song.id) {
+        state.now.lyrics = lrc;
+        broadcast({ type: "lyrics", songId: song.id, lyrics: lrc });
+      }
+    }).catch(() => {});
   } finally { state.busy = false; }
   broadcast({ type: "room", state: roomState() });
 }
