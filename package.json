@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && sed 's/\bconst /var /g; s/\blet /var /g' src/host.js > /tmp/host_es5.js && esbuild /tmp/host_es5.js --bundle --format=iife --target=es5 --outfile=dist/tv.js && esbuild src/mobile.js --bundle --format=iife --target=chrome49 --outfile=dist/app.js && cp public/mestre.html public/mestre.js dist/",
+    "build": "vite build && sed 's/\\bconst /var /g; s/\\blet /var /g' src/host.js > dist/tv_es5.tmp.js && npx esbuild dist/tv_es5.tmp.js --bundle --format=iife --target=es5 --outfile=dist/tv.js && rm -f dist/tv_es5.tmp.js && npx esbuild src/mobile.js --bundle --format=iife --target=chrome49 --outfile=dist/app.js",
     "start": "node server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

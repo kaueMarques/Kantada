@@ -1,21 +1,15 @@
 const WS_SCHEME = location.protocol === "https:" ? "wss://" : "ws://";
-const ws = new WebSocket(WS_SCHEME + location.host + "/ws?t=" + encodeURIComponent(localStorage.getItem("kantada-token") || ""));
+var backoff = 500;
+var ws = null;
+
 let state = null, myName = localStorage.getItem("kantada-name") || "";
 var hint = document.getElementById("httphint");
 if (hint && location.protocol === "https:") hint.style.display = "";
 let myVotes = {}, stream = null, proc = null, actx = null;
 
-function send(type, extra) { if (ws.readyState === 1) ws.send(JSON.stringify({ type, ...extra })); }
-ws.binaryType = "arraybuffer";
-ws.onopen = () => {
-  if (myName) enter(myName);
-};
-ws.onclose = ev => {
-  if (ev.code === 4001) { location.href = "/login"; return; }
-  setTimeout(() => location.reload(), 2000);      // reconexão simples no mobile
-};
+function send(type, extra) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type, ...extra })); }
 
-ws.onmessage = ev => {
+function onMsg(ev) {
   if (ev.data instanceof ArrayBuffer) return;      // mobile não recebe áudio
   const m = JSON.parse(ev.data);
   if (m.type === "room") {
@@ -68,7 +62,16 @@ ws.onmessage = ev => {
   }
   else if (m.type === "reload") location.reload();
   else if (m.type === "err") chatAdd(`<span class="sys">⚠️ ${m.text}</span>`);
-};
+}
+
+function connect() {
+  ws = new WebSocket(WS_SCHEME + location.host + "/ws");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { backoff = 500; if (myName) enter(myName); };
+  ws.onclose = ev => { setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 8000); };
+  ws.onmessage = onMsg;
+}
+connect();
 
 function enter(name) {
   try { document.documentElement.requestFullscreen().catch(() => {}); } catch {}   // gesture de "entrar" permite fullscreen no celular

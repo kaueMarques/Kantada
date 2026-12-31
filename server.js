@@ -170,17 +170,6 @@ async function resolveTrack(q) {   // lrc na hora do add (fila pode ficar pronta
 }
 
 const DIST = path.join(__dirname, "dist");
-const ADMIN = { user: process.env.ADMIN_USER || "kaue", pass: process.env.ADMIN_PASS || "" };
-function isUnlocked(token) {
-  if (!token) return false;
-  try {
-    const i = token.indexOf(".");
-    if (i < 0) return false;
-    const ts = token.slice(0, i), sig = token.slice(i + 1);
-    const expected = require("crypto").createHash("sha256").update(ADMIN.pass + ts).digest("hex").slice(0, 24);
-    return sig === expected;                       // token persistente: sem expiração
-  } catch { return false; }
-}
 const MEDIA = path.join(__dirname, "media");
 const FXDIR = path.join(MEDIA, "fx");
 fs.mkdirSync(FXDIR, { recursive: true });
@@ -360,29 +349,13 @@ const server = http.createServer(async (req, res) => {
       fs.createReadStream(file).pipe(res);
       return;
     }
-    if (url.pathname === "/login" && req.method === "POST") {
-      let body = "";
-      req.on("data", c => { body += c; if (body.length > 200) req.destroy(); });
-      req.on("end", () => {
-        const p = new URLSearchParams(body);
-        if (p.get("user") === ADMIN.user && p.get("pass") === ADMIN.pass) {
-          const ts = Date.now();
-          const tok = ts + "." + require("crypto").createHash("sha256").update(ADMIN.pass + ts).digest("hex").slice(0, 24);
-          res.writeHead(200, { "Content-Type": "application/json" });
-          return res.end(JSON.stringify({ ok: true, token: tok }));
-        }
-        res.writeHead(401, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: false }));
-      });
-      return;
-    }
     if (url.pathname === "/search") {
       const q = (url.searchParams.get("q") || "").trim();
       if (!q) return res.end("[]");
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify(await searchMusic(q)));
     }
-  let file = url.pathname === "/" ? "host.html" : url.pathname.replace(/^\//, "").replace(/^m$/, "index.html").replace(/^login$/, "login.html").replace(/^mestre$/, "mestre.html");
+  let file = url.pathname === "/" ? "host.html" : url.pathname.replace(/^\//, "").replace(/^m$/, "index.html");
   if (file.includes("..")) { res.writeHead(400); return res.end(); }
   const abs = path.join(DIST, file);
   if (!fs.existsSync(abs)) { res.writeHead(503); return res.end("rode `npm run build` primeiro"); }
@@ -411,15 +384,11 @@ function lanAddr() {
 const wss = new WebSocketServer({ server, path: "/ws" });
 wss.on("connection", (ws, req) => {
   const qs = new URL(req.url, "http://x").searchParams;
-  const token = qs.get("t");
-  const role = qs.get("role");
-  const unlocked = isUnlocked(token);
-  // telão conecta sempre (display ativo); host só tem poderes com token; guest exige token
-  if (!unlocked && role !== "host") { try { ws.close(4001, "locked"); } catch {} return; }
-  const user = { id: nextUserId++, name: "", isHost: unlocked && role !== "guest", isSinger: false };
+  // tudo liberado: sem login, sem token
+  const user = { id: nextUserId++, name: "", isHost: true, isSinger: false };
   state.users.set(ws, user);
   ws.on("message", (data, isBinary) => {
-    if (isBinary) return micFrame(data, user);    // PCM do celular -> telão (só quem está na vez)
+    if (isBinary) return;                          // mic desabilitado por ora (atropelava a música na TV)
     let m; try { m = JSON.parse(data); } catch { return; }
     user.chain = (user.chain || Promise.resolve())          // ordem garantida: addSong termina antes do playNext
       .then(() => handle(m, ws, user))

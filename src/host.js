@@ -196,7 +196,7 @@ function send(type, extra) { if (ws.readyState === 1) ws.send(JSON.stringify({ t
 
 var ws, backoff = 500, hb;
 function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws?t=${encodeURIComponent(localStorage.getItem("kantada-token") || "")}`);
+  ws = new WebSocket(`ws://${location.host}/ws`);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     backoff = 500; send("hello", { role: "host" });
@@ -209,7 +209,7 @@ function connect() {
     }, 5000);
   };
   ws.onmessage = ev => {
-    if (ev.data instanceof ArrayBuffer) { onAudio(ev.data); return; }
+    if (ev.data instanceof ArrayBuffer) return;     // mic desabilitado por ora
     var m = JSON.parse(ev.data);
     if (m.type === "pong") {
       var ms = Date.now() - m.t;
@@ -218,7 +218,7 @@ function connect() {
     } else onMsg(m);
   };
   ws.onclose = ev => {
-    if (ev.code === 4001) return;              // display não re-lança; o refresh pega o token quando o mestre logar
+    if (ev.code === 4001) return;              // display não re-lança
     setStatus("st-off", "● offline — reconectando…");
     clearInterval(hb);
     setTimeout(connect, backoff);
@@ -226,14 +226,8 @@ function connect() {
     chatAdd('<span class="sys">reconectando…</span>');
   };
 }
+
 connect();
-window.addEventListener("storage", function (e) {          // mestre logou noutra aba da TV: telão ganha poderes
-  if (e.key === "kantada-token") location.reload();
-});
-(function watchToken() {
-  if (localStorage.getItem("kantada-token") && (!ws || ws.readyState > 1)) { connect(); return; }
-  setTimeout(watchToken, 2000);
-})();
 
 function setVideoTab(on) {
   document.body.classList[on ? "add" : "remove"]("video-tab");
