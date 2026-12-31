@@ -741,7 +741,7 @@ async function handle(m, ws, user) {
 }
 
 async function startNext() {
-  if (state.busy) return;
+  if (state.busy || state.now || state.phase !== "idle") return;
   state.busy = true;
   try {
     const song = db.prepare("SELECT * FROM songs WHERE status='queued' ORDER BY id LIMIT 1").get();
