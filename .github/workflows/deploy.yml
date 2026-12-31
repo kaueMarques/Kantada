@@ -44,6 +44,7 @@ jobs:
             cd /opt/kantada && npm install --omit=dev --no-audit --no-fund \
             && sudo -u kantada -n true 2>/dev/null; \
             systemctl restart kantada \
+            && sleep 3 \
             && systemctl is-active kantada \
             && curl -sf http://localhost:55555/ -o /dev/null && echo 'OK telao' \
             && curl -sf http://localhost:55555/m -o /dev/null && echo 'OK mobile'
