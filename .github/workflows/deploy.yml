@@ -1,0 +1,50 @@
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build
+        run: npm ci --omit=dev 2>/dev/null || npm install --omit=dev
+      - run: npm run build
+
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/kantada
+          chmod 600 ~/.ssh/kantada
+          ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Sync code
+        run: |
+          rsync -az --delete \
+            --exclude node_modules --exclude media --exclude cantada.db \
+            --exclude .git --exclude .github \
+            -e "ssh -i ~/.ssh/kantada" \
+            ./ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/kantada/
+
+      - name: Install deps + restart service
+        run: |
+          ssh -i ~/.ssh/kantada ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} "
+            cd /opt/kantada && npm install --omit=dev --no-audit --no-fund \
+            && sudo -u kantada -n true 2>/dev/null; \
+            systemctl restart kantada \
+            && systemctl is-active kantada \
+            && curl -sf http://localhost:55555/ -o /dev/null && echo 'OK telao' \
+            && curl -sf http://localhost:55555/m -o /dev/null && echo 'OK mobile'
+          "
