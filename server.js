@@ -170,7 +170,7 @@ async function resolveTrack(q) {   // lrc na hora do add (fila pode ficar pronta
 }
 
 const DIST = path.join(__dirname, "dist");
-const ADMIN = { user: "kaue", pass: "080167" };
+const ADMIN = { user: process.env.ADMIN_USER || "kaue", pass: process.env.ADMIN_PASS || "" };
 function isUnlocked(token) {
   if (!token) return false;
   try {
