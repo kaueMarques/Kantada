@@ -37,7 +37,7 @@ jobs:
           else
             gh issue comment ${{ github.event.issue.number }} --body "▶️ Pedido acatado — ligando o servidor agora."
           fi
-          gh issue close ${{ github.event.issue.number }} -r "completed"
+          gh issue close ${{ github.event.issue.number }}
 
   executa:
     needs: gate
