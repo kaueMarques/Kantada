@@ -18,6 +18,23 @@ jobs:
           if echo "$T" | grep -qi "ligar"; then echo "action=ligar" >> $GITHUB_OUTPUT; fi
           if echo "$T" | grep -qi "desligar"; then echo "action=desligar" >> $GITHUB_OUTPUT; fi
 
+  acato:
+    needs: gate
+    if: needs.gate.outputs.action != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Avisar que foi acatado e fechar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "${{ needs.gate.outputs.action }}" = "desligar" ]; then
+            gh issue comment ${{ github.event.issue.number }} --body "🛑 Pedido acatado — desligando o servidor agora."
+          else
+            gh issue comment ${{ github.event.issue.number }} --body "▶️ Pedido acatado — ligando o servidor agora."
+          fi
+          gh issue close ${{ github.event.issue.number }} -r "completed"
+
   executa:
     needs: gate
     if: needs.gate.outputs.action != ''
@@ -54,9 +71,20 @@ jobs:
           fi
           gh issue comment ${{ github.event.issue.number }} --body-file /tmp/c.txt
 
-      - name: Fechar issue
+      - name: Reportar resultado
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: gh issue close ${{ github.event.issue.number }} -r "completed"
+        run: |
+          if [ "${{ needs.gate.outputs.action }}" = "desligar" ]; then
+            gh issue comment ${{ github.event.issue.number }} --body "✅ Servidor desligado."
+          else
+            gh issue comment ${{ github.event.issue.number }} --body "✅ Servidor ligado e saudável."
+          fi
+      - name: Reabrir se falhar
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh issue reopen ${{ github.event.issue.number }}
