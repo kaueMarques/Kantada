@@ -38,14 +38,14 @@ jobs:
             -e "ssh -i ~/.ssh/kantada" \
             ./ root@${{ secrets.VPS_HOST }}:/opt/kantada/
 
-      - name: Install deps + restart service
+      - name: Install deps + restart service (node + banco)
         run: |
           ssh -i ~/.ssh/kantada root@${{ secrets.VPS_HOST }} "
             cd /opt/kantada && npm install --omit=dev --no-audit --no-fund \
-            && sudo -u kantada -n true 2>/dev/null; \
-            systemctl restart kantada \
+            && systemctl restart kantada \
             && sleep 3 \
             && systemctl is-active kantada \
-            && curl -sf http://localhost:55555/ -o /dev/null && echo 'OK telao' \
+            && node -e \"const {DatabaseSync}=require('node:sqlite'); const db=new DatabaseSync('/opt/kantada/cantada.db'); const n=db.prepare('SELECT COUNT(*) c FROM songs').get().c; console.log('OK banco — ' + n + ' músicas no histórico');\" \
+            && curl -sf http://localhost:55555/state -o /dev/null && echo 'OK telao+api' \
             && curl -sf http://localhost:55555/m -o /dev/null && echo 'OK mobile'
           "
