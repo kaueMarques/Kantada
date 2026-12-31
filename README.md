@@ -76,56 +76,27 @@ Na **fila** do telão, cada item tem um **▶** que toca aquela música na hora.
 | 🎬 Karaokês | O que já está baixado no servidor — toca na hora |
 | 💬 Chat | Chat da party |
 
-## Instalação (VPS Ubuntu/Debian)
+## Instalação — um script, uma linha
+
+Na VPS limpa (Ubuntu 24.04), da sua máquina:
 
 ```bash
-# 1. Dependências
-sudo apt update && sudo apt install -y nginx ffmpeg python3-pip
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
-pip install --user --break-system-packages "yt-dlp[default]"
-
-# 2. Código
-sudo mkdir -p /opt/kantada && sudo chown $USER /opt/kantada
-git clone https://github.com/kaueMarques/Kantada.git /opt/kantada
-cd /opt/kantada && npm ci && npm run build
-
-# 3. Serviço (systemd)
-sudo tee /etc/systemd/system/kantada.service <<'UNIT'
-[Unit]
-Description=Kantada da Galera
-After=network.target
-[Service]
-WorkingDirectory=/opt/kantada
-ExecStart=/usr/bin/node server.js
-Restart=always
-RestartSec=3
-[Install]
-WantedBy=multi-user.target
-UNIT
-sudo systemctl enable --now kantada
-
-# 4. Nginx na porta 80 (reverse proxy + WebSocket + streaming de vídeo)
-sudo tee /etc/nginx/sites-available/kantada <<'NGINX'
-server {
-  listen 80 default_server;
-  client_max_body_size 0;
-  location / {
-    proxy_pass http://127.0.0.1:55555;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_set_header Host $host;
-  }
-}
-NGINX
-sudo ln -sf /etc/nginx/sites-available/kantada /etc/nginx/sites-enabled/
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t && sudo systemctl reload nginx
+git clone https://github.com/kaueMarques/Kantada.git kantada
+cd kantada
+./scripts/deploy.sh root@SEU-IP
 ```
 
-Abra `http://IP-DA-VPS/` na TV e `http://IP-DA-VPS/m` no celular.
+O script faz TUDO sozinho na VPS remota (via SSH):
 
-> **Microfone do celular:** navegadores só liberam o microfone em **HTTPS**. Sem domínio/certificado, gere um auto-assinado (`openssl req -x509 -newkey rsa:2048 -nodes -days 365 -keyout /etc/ssl/kantada.key -out /etc/ssl/kantada.crt -subj "/CN=kantada"`), aponte o nginx `listen 443 ssl` para ele e acesse `https://…` — o celular vai avisar do certificado (avançado → prosseguir), uma vez só.
+1. **Pacotes**: Node 22 (com o **banco de dados SQLite embutido** `node:sqlite` — não existe "servidor de banco" pra instalar, é um arquivo `cantada.db` gerenciado pelo próprio app), ffmpeg, nginx, git e **yt-dlp** (com o solver EJS dos desafios do YouTube)
+2. **Código**: clona o repo em `/opt/kantada` e roda o build (telão ES5 pra Tizen + mobile)
+3. **Banco + credenciais**: cria `cantada.db` com permissões `660` e gera **senha aleatória do mestre** em `/etc/kantada/env` — arquivo na VPS, nunca no repositório
+4. **nginx**: porta 80, proxy de WebSocket, timeouts longos pro streaming de vídeo
+5. **systemd**: serviço `kantada` com auto-restart em 3s se cair
+
+Ao final o script imprime os endereços e onde está a senha. Para atualizar depois de um `git pull`: rode o script de novo (é idempotente) — ele reconstrói e reinicia sem perder banco/mídia.
+
+> **Microfone do celular:** navegadores só liberam microfone em HTTPS. Sem domínio, gere um certificado auto-assinado e aponte um `listen 443 ssl` no nginx — o celular avisa do certificado (avançado → prosseguir), uma vez só.
 
 ## Configuração
 
