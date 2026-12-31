@@ -61,7 +61,13 @@ function playNow(now) {
     if (now.mode === "media" && now.media_url) {
       var v = document.getElementById("vid");
       v.volume = 1;
-    v.style.display = ""; v.src = now.media_url;
+    var hlsId = now.media_url.split("/").pop().replace(".mp4", "");
+    var hlsBase = now.media_url.slice(0, now.media_url.lastIndexOf("/")).replace("/media", "/hls");
+    var hlsFile = hlsBase + "/" + hlsId + "/index.m3u8";
+    v.style.display = ""; v.src = hlsFile;
+    v.onerror = function () {
+      if (v.src.indexOf("/hls/") !== -1) v.src = now.media_url;
+    };
     v.onloadedmetadata = function () {
       var t = window.__pendingSeek != null ? window.__pendingSeek : (now.progress || 0);
       window.__pendingSeek = null;

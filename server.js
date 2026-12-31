@@ -159,6 +159,24 @@ const downloading = new Set();
 const DL_CAP = 10;                       
 const MEDIA_MAX = 5 * 1024 ** 3;         
 const MEDIA_SOFT = 4.5 * 1024 ** 3;      
+const HLSDIR = path.join(MEDIA, "hls");
+
+function hlsPrepare(ytId, file) {
+  return new Promise(resolve => {
+    const dir = path.join(HLSDIR, ytId);
+    const pl = path.join(dir, "index.m3u8");
+    if (fs.existsSync(pl)) return resolve(true);
+    fs.mkdirSync(dir, { recursive: true });
+    const ff = require("child_process").spawn("ffmpeg", [
+      "-i", file, "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "baseline", "-level", "3.1",
+      "-vf", "scale=-2:720", "-maxrate", "900k", "-bufsize", "1200k", "-g", "48", "-keyint_min", "48",
+      "-c:a", "aac", "-b:a", "96k", "-hls_time", "4", "-hls_list_size", "0", "-hls_segment_type", "mpegts",
+      "-movflags", "+faststart", pl,
+    ], { stdio: ["ignore", "ignore", "ignore"] });
+    ff.on("close", c => resolve(c === 0));
+    ff.on("error", () => resolve(false));
+  });
+}
 function pruneMedia() {                            
   const keep = new Set();
   if (state.now && state.now.yt_id) keep.add(state.now.yt_id);
@@ -293,6 +311,17 @@ const server = http.createServer(async (req, res) => {
 </svg>`;
       res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
       return res.end(svg);
+    }
+    if (url.pathname.startsWith("/hls/")) {
+      const parts = url.pathname.slice(5).split("/");
+      const dirOk = /^[\w-]{1,24}$/.test(parts[0] || "");
+      const fileOk = parts[1] && /^[\w.-]+(\.m3u8|\.ts)$/.test(parts[1]);
+      if (!dirOk || !fileOk) { res.writeHead(404); return res.end(); }
+      const file = path.join(HLSDIR, parts[0], parts[1]);
+      if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+      const ext = path.extname(file);
+      res.writeHead(200, { "Content-Type": ext === ".m3u8" ? "application/vnd.apple.mpegurl" : "video/mp2t", "Cache-Control": "no-store" });
+      return fs.createReadStream(file).pipe(res);
     }
     if (url.pathname.startsWith("/media/")) {          
       const file = path.join(MEDIA, path.basename(url.pathname));
@@ -679,6 +708,7 @@ async function startNext() {
       }
       if (file) {
         mode = "media";
+        await hlsPrepare(yt_id, file);
         media_url = song.media || `/media/${song.yt_id}.mp4`;
         if (!song.media) db.prepare("UPDATE songs SET media=? WHERE yt_id=?").run(media_url, song.yt_id);
       }
