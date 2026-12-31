@@ -370,6 +370,13 @@ function poll() {
     try {
       var r = JSON.parse(x.responseText);
       lastSeq = r.seq || lastSeq;
+      if (r.state && typeof r.state.usersOnline === "number") {
+        state = state || r.state;
+        var on = r.state.usersOnline;
+        setStatus("st-on", "● online · " + on + (on === 1 ? " pessoa" : " pessoas"));
+        var onPill = document.getElementById("online");
+        if (onPill) onPill.textContent = on + " online";
+      }
       if (!r.changed) return;            
       if (r.state) { state = r.state; render(); blinkEye(); }
       if (r.now) {
