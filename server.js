@@ -160,12 +160,20 @@ const DL_CAP = 10;
 const MEDIA_MAX = 5 * 1024 ** 3;         
 const MEDIA_SOFT = 4.5 * 1024 ** 3;      
 const HLSDIR = path.join(MEDIA, "hls");
+const hlsQueue = [];
+const hlsScheduled = new Set();
+let hlsBusy = false;
 
+function hlsIsReady(ytId) {
+  const pl = path.join(HLSDIR, ytId, "index.m3u8");
+  return fs.existsSync(pl) && fs.readFileSync(pl, "utf8").includes("#EXT-X-ENDLIST");
+}
 function hlsPrepare(ytId, file) {
   return new Promise(resolve => {
     const dir = path.join(HLSDIR, ytId);
     const pl = path.join(dir, "index.m3u8");
-    if (fs.existsSync(pl)) return resolve(true);
+    if (hlsIsReady(ytId)) return resolve(true);
+    fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     const ff = require("child_process").spawn("ffmpeg", [
       "-i", file, "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "baseline", "-level", "3.1",
@@ -175,6 +183,27 @@ function hlsPrepare(ytId, file) {
     ], { stdio: ["ignore", "ignore", "ignore"] });
     ff.on("close", c => resolve(c === 0));
     ff.on("error", () => resolve(false));
+  });
+}
+function prepareHlsAhead(ytId, file) {
+  if (!file || hlsScheduled.has(ytId)) return;
+  if (hlsIsReady(ytId)) return;
+  hlsScheduled.add(ytId);
+  hlsQueue.push({ ytId, file });
+  runHlsQueue();
+}
+function runHlsQueue() {
+  if (hlsBusy || !hlsQueue.length) return;
+  hlsBusy = true;
+  const job = hlsQueue.shift();
+  hlsPrepare(job.ytId, job.file).then(ok => {
+    if (!ok) console.error(`falha ao preparar HLS para ${job.ytId}`);
+  }).catch(err => {
+    console.error(`falha ao preparar HLS para ${job.ytId}:`, err);
+  }).then(() => {
+    hlsScheduled.delete(job.ytId);
+    hlsBusy = false;
+    runHlsQueue();
   });
 }
 function pruneMedia() {                            
@@ -203,19 +232,30 @@ function queueIds(n) {
   return db.prepare(`SELECT yt_id FROM songs WHERE status='queued' AND yt_id != '' ORDER BY id LIMIT ${n | 0}`).all().map(r => r.yt_id);
 }
 setInterval(() => {                                
-  if (state.phase === "singing" || state.phase === "voting") return;
-  for (const id of queueIds(DL_CAP)) if (!downloading.has(id) && !fs.existsSync(path.join(MEDIA, id + ".mp4"))) {
-    downloadYt(id).then(() => pruneMedia());
-    break;                                         
+  for (const id of queueIds(DL_CAP)) {
+    if (downloading.has(id)) continue;
+    const file = path.join(MEDIA, id + ".mp4");
+    if (fs.existsSync(file)) {
+      prepareHlsAhead(id, file);
+    } else if (state.phase !== "singing" && state.phase !== "voting" && !downloading.has(id)) {
+      downloadYt(id).then(file => {
+        if (file) prepareHlsAhead(id, file);
+        pruneMedia();
+      });
+      break;
+    }
   }
 }, 8000);
 function downloadYt(ytId) {                       
   const out = path.join(MEDIA, `${ytId}.mp4`);
-  if (fs.existsSync(out)) return Promise.resolve(out);
   if (downloading.has(ytId)) return new Promise(res => {
-    const t = setInterval(() => { if (fs.existsSync(out)) { clearInterval(t); res(out); } }, 1000);
-    setTimeout(() => { clearInterval(t); res(fs.existsSync(out) ? out : null); }, 120_000);
+    const t = setInterval(() => {
+      if (!downloading.has(ytId)) finish(fs.existsSync(out) ? out : null);
+    }, 1000);
+    const timeout = setTimeout(() => finish(null), 120_000);
+    function finish(file) { clearInterval(t); clearTimeout(timeout); res(file); }
   });
+  if (fs.existsSync(out)) return Promise.resolve(out);
   downloading.add(ytId);
   return new Promise(res => {
     let lastPct = -1, buf = "";
@@ -237,18 +277,18 @@ function downloadYt(ytId) {
     p.stdout.on("data", onLine);
     p.stderr.on("data", onLine);
     p.on("close", code => {
-      downloading.delete(ytId);
-      if (code !== 0) { broadcast({ type: "dlProgress", ytId, pct: -1 }); return res(null); }
+      if (code !== 0) { downloading.delete(ytId); broadcast({ type: "dlProgress", ytId, pct: -1 }); return res(null); }
       db.prepare("UPDATE songs SET media=? WHERE yt_id=?").run("/media/" + ytId + ".mp4", ytId);
       const tmp = path.join(MEDIA, `__fs_${ytId}.mp4`);
       const fx = require("child_process").spawn("ffmpeg", ["-y", "-i", out, "-c", "copy", "-movflags", "+faststart", tmp], { stdio: ["ignore", "ignore", "ignore"] });
       fx.on("close", fc => {
         if (fc === 0) { try { fs.renameSync(tmp, out); } catch (e) {} }
         else { try { fs.unlinkSync(tmp); } catch (e) {} }
+        downloading.delete(ytId);
         broadcast({ type: "dlProgress", ytId, pct: 100 });
         res(out);
       });
-      fx.on("error", () => { broadcast({ type: "dlProgress", ytId, pct: 100 }); res(out); });
+      fx.on("error", () => { downloading.delete(ytId); broadcast({ type: "dlProgress", ytId, pct: 100 }); res(out); });
     });
     p.on("error", () => { downloading.delete(ytId); res(null); });
   });
@@ -430,6 +470,7 @@ async function handle(m, ws, user) {
         "yt", yt_id, await fetchLrc(String(m.title || ""), String(m.artist || "")), user.name).lastInsertRowid;
       const media = (known && known.media) || "/media/" + yt_id + ".mp4";
       if (!known || !known.media) db.prepare("UPDATE songs SET media=? WHERE yt_id=?").run(media, yt_id);
+      prepareHlsAhead(yt_id, path.join(MEDIA, yt_id + ".mp4"));
       broadcast({ type: "sys", text: `${user.name} puxou do cache: ${m.title || yt_id}` });
       if (state.phase === "idle" || !state.now) {
         db.prepare("UPDATE songs SET status='done' WHERE id=?").run(songId);
@@ -462,8 +503,10 @@ async function handle(m, ws, user) {
              meta.mode, meta.yt_id || "", meta.audio_url || "", meta.artwork || "",
              meta.duration || 0, meta.lyrics || "", user.name);
       const songId = (await db.prepare("SELECT last_insert_rowid() AS id").get()).id;
-      if (meta.mode === "yt" && meta.yt_id && !fs.existsSync(path.join(MEDIA, meta.yt_id + ".mp4")))
-        downloadYt(meta.yt_id).then(() => pruneMedia());   
+      if (meta.mode === "yt" && meta.yt_id) downloadYt(meta.yt_id).then(file => {
+        if (file) prepareHlsAhead(meta.yt_id, file);
+        pruneMedia();
+      });
       broadcast({ type: "songQueued", title: String(m.title || "").slice(0, 60), by: user.name });
       broadcast({ type: "room", state: roomState() });
       if (!state.now && state.phase !== "singing") startNext();   
@@ -572,6 +615,9 @@ async function handle(m, ws, user) {
       if (!last) break;
       db.prepare("UPDATE songs SET status='queued' WHERE id=?").run(last.id);
       db.prepare("UPDATE songs SET id=(SELECT COALESCE(MIN(id),0)-1 FROM songs) WHERE id=?").run(last.id);
+      if (last.mode === "yt" && last.yt_id) downloadYt(last.yt_id).then(file => {
+        if (file) prepareHlsAhead(last.yt_id, file);
+      });
       if (state.now || state.phase === "voting") songEnd();     
       else startNext();
       break;
@@ -581,6 +627,9 @@ async function handle(m, ws, user) {
       const it = db.prepare("SELECT * FROM songs WHERE status='queued' AND id=?").get(m.songId);
       if (!it) break;
       db.prepare("UPDATE songs SET id=(SELECT COALESCE(MIN(id),0)-1 FROM songs WHERE status='queued') WHERE id=?").run(m.songId);
+      if (it.mode === "yt" && it.yt_id) downloadYt(it.yt_id).then(file => {
+        if (file) prepareHlsAhead(it.yt_id, file);
+      });
       if (state.now || state.phase === "voting") songEnd();     
       else startNext();
       break;
@@ -597,6 +646,7 @@ async function handle(m, ws, user) {
           db.prepare(`INSERT INTO songs(title,artist,mode,yt_id,audio_url,artwork,duration,lyrics,added_by)
                       VALUES (?,?,?,?,?,?,?,?,?)`)
             .run(String(meta.title).slice(0, 120), String(meta.artist || "").slice(0, 80), "yt", id, "", "", 0, "", "karaokês do servidor");
+          prepareHlsAhead(id, path.join(MEDIA, id + ".mp4"));
           broadcast({ type: "songQueued", title: String(meta.title).slice(0, 60), by: "karaokês do servidor" });
         }
       }
@@ -690,7 +740,8 @@ async function startNext() {
     if (!song) { state.now = null; state.phase = "idle"; return; }
     const singer = nextOnlineSinger();
     let mode = song.mode, yt_id = song.yt_id, media_url = "";
-    const cached = song.mode === "yt" && song.yt_id && fs.existsSync(path.join(MEDIA, song.yt_id + ".mp4"));
+    const cached = song.mode === "yt" && song.yt_id && fs.existsSync(path.join(MEDIA, song.yt_id + ".mp4"))
+      && !downloading.has(song.yt_id);
     const secs = cached ? 2 : 8;         
     broadcast({ type: "countdown", secs, singer });
     await new Promise(r => setTimeout(r, secs * 1000));
@@ -708,9 +759,7 @@ async function startNext() {
       }
       if (file) {
         mode = "media";
-        hlsPrepare(yt_id, file).then(ok => {
-          if (!ok) console.error(`falha ao preparar HLS para ${yt_id}`);
-        }).catch(err => console.error(`falha ao preparar HLS para ${yt_id}:`, err));
+        prepareHlsAhead(yt_id, file);
         media_url = song.media || `/media/${song.yt_id}.mp4`;
         if (!song.media) db.prepare("UPDATE songs SET media=? WHERE yt_id=?").run(media_url, song.yt_id);
       }
